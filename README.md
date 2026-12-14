@@ -66,7 +66,7 @@ The proposed system consists of:
 | Muhammad Anas Tahir | F2024266985 |
 | Muhammad Shan | F2024266410 |
 | Muhammad Saad | F2024266312 |
-| Sufyan Ahmed | F2024266321 |
+| Sufiyan Ahmed | F2024266321 |
 
 ## Project Status
 
