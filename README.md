@@ -64,7 +64,7 @@ The proposed system consists of:
 | Name | Student ID |
 |---|---|
 | Muhammad Anas Tahir | F2024266985 |
-| Muhammad Shaan | F2024266 |
+| Muhammad Shan | F2024266410 |
 | Muhammad Saad | F2024266312 |
 | Sufyan Ahmed | F2024266321 |
 
