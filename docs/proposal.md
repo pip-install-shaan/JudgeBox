@@ -5,7 +5,7 @@
 **Team Members:**
 
 1. Muhammad Anas Tahir — F2024266985
-2. Muhammad Shaan — F2024266
+2. Muhammad Shan — F2024266410
 3. Muhammad Saad — F2024266312
 4. Sufyan Ahmed — F2024266321
 
