@@ -2,7 +2,7 @@ CXX = g++
 CXXFLAGS = -Wall -Wextra -std=c++17 -Iinclude
 
 TARGET = judgebox-core
-SOURCES = src/main.cpp src/compiler.cpp
+SOURCES = src/main.cpp src/compiler.cpp src/executor.cpp
 
 all: $(TARGET)
 
