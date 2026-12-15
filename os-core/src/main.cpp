@@ -1,24 +1,54 @@
 #include <iostream>
+#include <string>
+
 #include "compiler.hpp"
+#include "executor.hpp"
 
 using namespace std;
 
 int main(int argc, char* argv[]) {
 
-    if (argc < 3 || string(argv[1]) != "compile") {
+    if (argc < 2) {
         cout << "========== JudgeBox ==========" << endl;
-        cout << "Usage: ./judgebox-core compile <source-file> [output-file]"
-             << endl;
-        return 0;
+        cout << "Usage:" << endl;
+        cout << "./judgebox-core compile <source-file> [output-file]" << endl;
+        cout << "./judgebox-core execute <executable-file>" << endl;
+        return 1;
     }
 
-    string sourceFile = argv[2];
+    string command = argv[1];
 
-    string outputFile = (argc >= 4) ? argv[3] : "program.out";
+    if (command == "compile") {
 
-    Compiler compiler;
+        if (argc < 3) {
+            cerr << "Error: Source file is required." << endl;
+            return 1;
+        }
 
-    bool success = compiler.compile(sourceFile, outputFile);
+        string sourceFile = argv[2];
+        string outputFile = (argc >= 4) ? argv[3] : "program.out";
 
-    return success ? 0 : 1;
+        Compiler compiler;
+        bool success = compiler.compile(sourceFile, outputFile);
+
+        return success ? 0 : 1;
+    }
+
+    if (command == "execute") {
+
+        if (argc < 3) {
+            cerr << "Error: Executable file is required." << endl;
+            return 1;
+        }
+
+        string executablePath = argv[2];
+
+        Executor executor;
+        bool success = executor.execute(executablePath);
+
+        return success ? 0 : 1;
+    }
+
+    cerr << "Error: Unknown command." << endl;
+    return 1;
 }
