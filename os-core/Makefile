@@ -2,13 +2,13 @@ CXX = g++
 CXXFLAGS = -Wall -Wextra -std=c++17 -Iinclude
 
 TARGET = judgebox-core
-SOURCE = src/main.cpp
+SOURCES = src/main.cpp src/compiler.cpp
 
 all: $(TARGET)
 
-$(TARGET): $(SOURCE)
-	@echo "Building JudgeBox OS Core..."
-	$(CXX) $(CXXFLAGS) $(SOURCE) -o $(TARGET)
+$(TARGET): $(SOURCES)
+	@echo "Building JudgeBox..."
+	$(CXX) $(CXXFLAGS) $(SOURCES) -o $(TARGET)
 	@echo "Build successful: $(TARGET)"
 
 clean:
