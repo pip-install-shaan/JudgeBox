@@ -15,7 +15,7 @@ int main() {
     // Test 1: Successful child execution
     cout << "\nTest 1: Successful child execution" << endl;
 
-    bool success = executor.execute("/bin/true");
+    bool success = executor.execute("/bin/true", "");
 
     if (success) {
         cout << "PASS: Child completed successfully." << endl;
@@ -27,7 +27,7 @@ int main() {
     // Test 2: Non-zero exit status
     cout << "\nTest 2: Non-zero exit status" << endl;
 
-    bool failure = executor.execute("/bin/false");
+    bool failure = executor.execute("/bin/false", "");
 
     if (!failure) {
         cout << "PASS: Non-zero exit status detected." << endl;
@@ -39,7 +39,7 @@ int main() {
     // Test 3: Abnormal termination
     cout << "\nTest 3: Abnormal child termination" << endl;
 
-    bool abnormal = executor.execute("./tests/terminate_child");
+    bool abnormal = executor.execute("./tests/terminate_child", "");
 
     if (!abnormal) {
          cout << "PASS: Abnormal child termination detected." << endl;
