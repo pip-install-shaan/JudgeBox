@@ -12,7 +12,7 @@ int main(int argc, char* argv[]) {
         cout << "========== JudgeBox ==========" << endl;
         cout << "Usage:" << endl;
         cout << "./judgebox-core compile <source-file> [output-file]" << endl;
-        cout << "./judgebox-core execute <executable-file>" << endl;
+        cout << "./judgebox-core execute <executable-file> [input]" << endl;
         return 1;
     }
 
@@ -42,9 +42,10 @@ int main(int argc, char* argv[]) {
         }
 
         string executablePath = argv[2];
+        string input = (argc >= 4) ? argv[3] : "";
 
         Executor executor;
-        bool success = executor.execute(executablePath);
+        bool success = executor.execute(executablePath, input);
 
         return success ? 0 : 1;
     }

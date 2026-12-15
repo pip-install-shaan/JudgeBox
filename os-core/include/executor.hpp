@@ -5,7 +5,10 @@
 
 class Executor {
 public:
-    bool execute(const std::string& executablePath);
+    bool execute(
+        const std::string& executablePath,
+        const std::string& input
+    );
 };
 
 #endif
