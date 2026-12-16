@@ -4,6 +4,14 @@
 
 #include <string>
 
+// Execution status for US-09
+enum class ExecutionStatus {
+    Success,
+    RuntimeError,
+    TimeLimitExceeded,
+    ExecutionError
+};
+
 class Executor {
 public:
     // Original interface for US-04
@@ -25,6 +33,15 @@ public:
         const std::string& input,
         std::string& output,
         std::string& errorOutput
+    );
+
+    // Extended interface for US-09
+    ExecutionStatus execute(
+        const std::string& executablePath,
+        const std::string& input,
+        std::string& output,
+        std::string& errorOutput,
+        int timeoutMs
     );
 };
 
