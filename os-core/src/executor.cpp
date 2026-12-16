@@ -1,3 +1,5 @@
+#include <chrono>
+#include <signal.h>
 
 #include "executor.hpp"
 
@@ -33,6 +35,23 @@ bool Executor::execute(
     std::string& output,
     std::string& errorOutput
 ) {
+    return execute(
+        executablePath,
+        input,
+        output,
+        errorOutput,
+        -1
+    ) == ExecutionStatus::Success;
+}
+
+// Five-argument function (US-09)
+ExecutionStatus Executor::execute(
+    const std::string& executablePath,
+    const std::string& input,
+    std::string& output,
+    std::string& errorOutput,
+    int timeoutMs
+) {
     int inputPipe[2];
     int outputPipe[2];
     int errorPipe[2];
@@ -42,14 +61,14 @@ bool Executor::execute(
 
     if (pipe(inputPipe) == -1) {
         std::cerr << "Error: Failed to create input pipe." << std::endl;
-        return false;
+return ExecutionStatus::ExecutionError;
     }
 
     if (pipe(outputPipe) == -1) {
         close(inputPipe[0]);
         close(inputPipe[1]);
         std::cerr << "Error: Failed to create output pipe." << std::endl;
-        return false;
+        return ExecutionStatus::ExecutionError;
     }
 
     if (pipe(errorPipe) == -1) {
@@ -58,7 +77,7 @@ bool Executor::execute(
         close(outputPipe[0]);
         close(outputPipe[1]);
         std::cerr << "Error: Failed to create error pipe." << std::endl;
-        return false;
+        return ExecutionStatus::ExecutionError;
     }
 
     pid_t pid = fork();
@@ -71,7 +90,7 @@ bool Executor::execute(
         close(outputPipe[1]);
         close(errorPipe[0]);
         close(errorPipe[1]);
-        return false;
+        return ExecutionStatus::ExecutionError;
     }
 
     if (pid == 0) {
@@ -277,11 +296,11 @@ bool Executor::execute(
 
     if (result < 0) {
         std::cerr << "Error: Failed to wait for child process." << std::endl;
-        return false;
+      return ExecutionStatus::ExecutionError;
     }
 
     if (!success) {
-        return false;
+        return ExecutionStatus::ExecutionError;
     }
 
     if (WIFEXITED(status)) {
@@ -290,14 +309,16 @@ bool Executor::execute(
         std::cout << "Child process exited with code: "
                   << exitCode << std::endl;
 
-        return exitCode == 0;
+        return exitCode == 0
+    ? ExecutionStatus::Success
+    : ExecutionStatus::RuntimeError;
     }
 
     if (WIFSIGNALED(status)) {
         std::cerr << "Child process terminated by signal: "
                   << WTERMSIG(status) << std::endl;
-        return false;
+      return ExecutionStatus::RuntimeError;
     }
 
-    return false;
+   return ExecutionStatus::RuntimeError;
 }
