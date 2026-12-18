@@ -137,7 +137,8 @@ return ExecutionStatus::ExecutionError;
     bool success = true;
 
     char buffer[1024];
-
+auto startTime = std::chrono::steady_clock::now();
+bool timedOut = false;
     struct pollfd descriptors[3];
 
     while (inputOpen || outputOpen || errorOpen) {
@@ -170,8 +171,29 @@ return ExecutionStatus::ExecutionError;
             count++;
         }
 
-        int pollResult = poll(descriptors, count, -1);
+        int pollTimeout = -1;
 
+if (timeoutMs > 0) {
+    auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - startTime
+    ).count();
+
+    int remaining = timeoutMs - static_cast<int>(elapsed);
+
+    if (remaining <= 0) {
+        timedOut = true;
+        break;
+    }
+
+    pollTimeout = remaining;
+}
+
+int pollResult = poll(descriptors, count, pollTimeout);
+
+if (pollResult == 0) {
+    timedOut = true;
+    break;
+}
         if (pollResult < 0) {
             if (errno == EINTR) {
                 continue;
@@ -272,7 +294,30 @@ return ExecutionStatus::ExecutionError;
             }
         }
     }
+if (timedOut) {
+    kill(pid, SIGKILL);
 
+    if (inputOpen) {
+        close(inputPipe[1]);
+        inputOpen = false;
+    }
+
+    if (outputOpen) {
+        close(outputPipe[0]);
+        outputOpen = false;
+    }
+
+    if (errorOpen) {
+        close(errorPipe[0]);
+        errorOpen = false;
+    }
+
+    int status;
+    while (waitpid(pid, &status, 0) == -1 && errno == EINTR) {
+    }
+
+    return ExecutionStatus::TimeLimitExceeded;
+}
     if (inputOpen) {
         close(inputPipe[1]);
     }
@@ -291,9 +336,30 @@ return ExecutionStatus::ExecutionError;
     pid_t result;
 
     do {
-        result = waitpid(pid, &status, 0);
-    } while (result < 0 && errno == EINTR);
+    result = waitpid(pid, &status, WNOHANG);
 
+    if (result == 0) {
+        if (timeoutMs > 0) {
+            auto elapsed =
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - startTime
+                ).count();
+
+            if (elapsed >= timeoutMs) {
+                kill(pid, SIGKILL);
+
+                do {
+                    result = waitpid(pid, &status, 0);
+                } while (result < 0 && errno == EINTR);
+
+                return ExecutionStatus::TimeLimitExceeded;
+            }
+        }
+
+        usleep(10000);
+    }
+
+} while (result == 0 || (result < 0 && errno == EINTR));
     if (result < 0) {
         std::cerr << "Error: Failed to wait for child process." << std::endl;
       return ExecutionStatus::ExecutionError;

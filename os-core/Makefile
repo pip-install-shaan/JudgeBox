@@ -3,7 +3,10 @@ CXX = g++
 CXXFLAGS = -Wall -Wextra -std=c++17 -Iinclude
 
 TARGET = judgebox-core
-SOURCES = src/main.cpp src/compiler.cpp src/executor.cpp src/output_comparator.cpp
+
+SOURCES = src/main.cpp src/compiler.cpp src/executor.cpp \
+          src/testcase_manager.cpp src/output_comparator.cpp \
+          src/verdict_generator.cpp
 
 TEST_TARGET = tests/executor_test
 TEST_HELPER = tests/terminate_child
@@ -11,6 +14,9 @@ TESTCASE_TARGET = tests/testcase_manager_test
 INPUT_READER = tests/input_reader
 INPUT_TEST = tests/input_delivery_test
 COMPARATOR_TEST = tests/output_comparator_test
+TIMEOUT_HELPER = tests/infinite_loop
+TIMEOUT_TEST = tests/timeout_test
+VERDICT_TEST = tests/verdict_generator_test
 
 all: $(TARGET)
 
@@ -37,7 +43,16 @@ $(INPUT_TEST): tests/input_delivery_test.cpp src/executor.cpp include/executor.h
 $(COMPARATOR_TEST): tests/output_comparator_test.cpp src/output_comparator.cpp src/testcase_manager.cpp include/output_comparator.hpp include/testcase_manager.hpp include/testcase.hpp
 	$(CXX) $(CXXFLAGS) tests/output_comparator_test.cpp src/output_comparator.cpp src/testcase_manager.cpp -o $@
 
-test: $(TEST_HELPER) $(TEST_TARGET) $(TESTCASE_TARGET) $(INPUT_READER) $(INPUT_TEST) $(COMPARATOR_TEST)
+$(TIMEOUT_HELPER): tests/infinite_loop.cpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+$(TIMEOUT_TEST): tests/timeout_test.cpp src/executor.cpp include/executor.hpp
+	$(CXX) $(CXXFLAGS) tests/timeout_test.cpp src/executor.cpp -o $@
+
+$(VERDICT_TEST): tests/verdict_generator_test.cpp src/verdict_generator.cpp src/executor.cpp src/output_comparator.cpp
+	$(CXX) $(CXXFLAGS) tests/verdict_generator_test.cpp src/verdict_generator.cpp src/executor.cpp src/output_comparator.cpp -o $@
+
+test: $(TEST_HELPER) $(TEST_TARGET) $(TESTCASE_TARGET) $(INPUT_READER) $(INPUT_TEST) $(COMPARATOR_TEST) $(TIMEOUT_HELPER) $(TIMEOUT_TEST) $(VERDICT_TEST)
 	@echo "Running US-04 tests..."
 	./$(TEST_TARGET)
 	@echo "Running US-05 tests..."
@@ -46,10 +61,12 @@ test: $(TEST_HELPER) $(TEST_TARGET) $(TESTCASE_TARGET) $(INPUT_READER) $(INPUT_T
 	./$(INPUT_TEST)
 	@echo "Running US-10 tests..."
 	./$(COMPARATOR_TEST)
+	@echo "Running US-11 Timeout Tests..."
+	./$(TIMEOUT_TEST)
+	@echo "Running US-11 Verdict Tests..."
+	./$(VERDICT_TEST)
 
 clean:
-	rm -f $(TARGET) $(TEST_TARGET) $(TEST_HELPER) $(TESTCASE_TARGET) $(INPUT_READER) $(INPUT_TEST) $(COMPARATOR_TEST)
-	@echo "Build files cleaned."
+	rm -f $(TARGET) $(TEST_TARGET) $(TEST_HELPER) $(TESTCASE_TARGET) $(INPUT_READER) $(INPUT_TEST) $(COMPARATOR_TEST) $(TIMEOUT_HELPER) $(TIMEOUT_TEST) $(VERDICT_TEST) submission.out
 
 .PHONY: all test clean
-
