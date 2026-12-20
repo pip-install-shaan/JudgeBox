@@ -20,9 +20,7 @@ done
 echo "Initializing JudgeBox database: $DB_NAME"
 
 # Create database if it does not exist.
-if ! psql -d postgres -v ON_ERROR_STOP=1 \
-    -v db_name="$DB_NAME" -tAc \
-    "SELECT 1 FROM pg_database WHERE datname = :'db_name'" | grep -q 1; then
+if ! psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'" | grep -q 1; then
     createdb "$DB_NAME"
 fi
 
