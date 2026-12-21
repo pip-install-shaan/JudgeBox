@@ -67,7 +67,8 @@ test: $(TARGET) $(TEST_HELPER) $(TEST_TARGET) $(TESTCASE_TARGET) $(INPUT_READER)
 	./$(VERDICT_TEST)
 	@echo "Running US-15 JSON Integration Tests..."
 	bash tests/evaluate_json_test.sh
-
+	@echo "Running US-19 Request Validation Tests..."
+	bash tests/us19_request_test.sh
 clean:
 	rm -f $(TARGET) $(TEST_TARGET) $(TEST_HELPER) $(TESTCASE_TARGET) $(INPUT_READER) $(INPUT_TEST) $(COMPARATOR_TEST) $(TIMEOUT_HELPER) $(TIMEOUT_TEST) $(VERDICT_TEST) submission.out
 
