@@ -2,7 +2,7 @@
 from typing import Optional
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 # User registration
@@ -46,12 +46,33 @@ class ProblemOut(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-
-# Submission creation
 class SubmissionCreate(BaseModel):
-    problem_id: int = Field(gt=0)
-    language: str = Field(pattern="^(cpp|c\\+\\+)$")
-    source_code: str = Field(min_length=1)
+    problem_id: int = Field(gt=0, strict=True)
+    language: str
+    source_code: str
+    @field_validator("language")
+    @classmethod
+    def validate_language(cls, value):
+        if not isinstance(value, str):
+            raise ValueError("Language must be cpp or c++.")
+
+        normalized = value.strip().lower()
+
+        if normalized not in ("cpp", "c++"):
+            raise ValueError(
+                "Unsupported language. Currently supported: cpp, c++."
+            )
+
+        # Store one consistent language value.
+        return "cpp"
+
+    @field_validator("source_code")
+    @classmethod
+    def validate_source_code(cls, value):
+        if not value.strip():
+            raise ValueError("Source code cannot be empty or whitespace.")
+
+        return value
 
 
 class SubmissionOut(BaseModel):
