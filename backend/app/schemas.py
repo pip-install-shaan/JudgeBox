@@ -1,61 +1,62 @@
-
 from typing import Optional
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+)
 
 
-# User registration
 class UserCreate(BaseModel):
-    username: str = Field(min_length=2, max_length=80)
+    username: str = Field(min_length=2, max_length=50)
     email: str = Field(min_length=5, max_length=255)
     password: str = Field(min_length=8, max_length=128)
 
 
-# User information returned by the API
 class UserOut(BaseModel):
     id: int
     username: str
     email: str
+    role: str
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
 
 
-# JWT login response
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
 
 
-# Problem creation
 class ProblemCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
-    description: str = ""
+    description: str = Field(min_length=1)
+    difficulty: str = "Easy"
     input_data: str = ""
-    expected_output: str
+    expected_output: str = ""
 
 
 class ProblemOut(BaseModel):
     id: int
     title: str
     description: str
-    input_data: str
-    expected_output: str
+    difficulty: str
+    created_by: int
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
 
 class SubmissionCreate(BaseModel):
     problem_id: int = Field(gt=0, strict=True)
     language: str
     source_code: str
+
     @field_validator("language")
     @classmethod
     def validate_language(cls, value):
-        if not isinstance(value, str):
-            raise ValueError("Language must be cpp or c++.")
-
         normalized = value.strip().lower()
 
         if normalized not in ("cpp", "c++"):
@@ -63,7 +64,6 @@ class SubmissionCreate(BaseModel):
                 "Unsupported language. Currently supported: cpp, c++."
             )
 
-        # Store one consistent language value.
         return "cpp"
 
     @field_validator("source_code")
@@ -81,9 +81,21 @@ class SubmissionOut(BaseModel):
     problem_id: int
     language: str
     verdict: str
-    stdout: str
-    stderr: str
-    execution_time_ms: Optional[int]
+    stdout: str = ""
+    stderr: str = ""
+    execution_time_ms: Optional[int] = None
     created_at: datetime
+
+    @field_validator("verdict", mode="before")
+    @classmethod
+    def normalize_verdict(cls, value):
+        verdicts = {
+            "AC": "Accepted",
+            "WA": "Wrong Answer",
+            "CE": "Compilation Error",
+            "RE": "Runtime Error",
+            "TLE": "Time Limit Exceeded",
+        }
+        return verdicts.get(value, value)
 
     model_config = ConfigDict(from_attributes=True)
