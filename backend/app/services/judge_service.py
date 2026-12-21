@@ -1,9 +1,11 @@
-import os
+import json
 import subprocess
 import tempfile
 import time
 from pathlib import Path
+
 from app.config import settings
+
 
 class JudgeResult:
     def __init__(self, verdict, stdout="", stderr="", execution_time_ms=None):
@@ -12,62 +14,119 @@ class JudgeResult:
         self.stderr = stderr
         self.execution_time_ms = execution_time_ms
 
+
 def judge_cpp(source_code: str, input_data: str, expected_output: str) -> JudgeResult:
-    # IMPORTANT: This is a development-only runner, NOT a secure sandbox.
-    # Never expose this endpoint publicly or run untrusted submissions on a
-    # production host. Use isolated containers/VMs with CPU, memory, process,
-    # filesystem and network restrictions before deployment.
+
+    # Check source code size
     if len(source_code.encode("utf-8")) > settings.max_source_bytes:
-        return JudgeResult("Rejected", stderr="Source code exceeds size limit.")
+        return JudgeResult(
+            "Rejected",
+            stderr="Source code exceeds size limit."
+        )
 
     started = time.perf_counter()
+
+    # Locate OS-Core executable
+    project_root = Path(__file__).resolve().parents[3]
+
+    if settings.os_core_executable:
+        core_path = Path(settings.os_core_executable)
+    else:
+        core_path = project_root / "os-core" / "judgebox-core"
+
+    # Create temporary files for OS-Core
     with tempfile.TemporaryDirectory(prefix="judgebox_") as temp_dir:
+
         work = Path(temp_dir)
+
         source_path = work / "main.cpp"
-        binary_path = work / "program"
+        testcase_dir = work / "testcases"
+
+        testcase_dir.mkdir()
+
+        input_path = testcase_dir / "1.in"
+        output_path = testcase_dir / "1.out"
+
         source_path.write_text(source_code, encoding="utf-8")
+        input_path.write_text(input_data, encoding="utf-8")
+        output_path.write_text(expected_output, encoding="utf-8")
+
+        command = [
+            str(core_path),
+            "evaluate-json",
+            str(source_path),
+            str(testcase_dir),
+            str(settings.execution_timeout_seconds * 1000)
+        ]
 
         try:
-            compile_result = subprocess.run(
-                [settings.cxx_compiler, "-std=c++17", "-O2", "-pipe",
-                 str(source_path), "-o", str(binary_path)],
-                capture_output=True, text=True,
-                timeout=settings.compile_timeout_seconds,
-                cwd=temp_dir
-            )
-        except subprocess.TimeoutExpired:
-            return JudgeResult("Compilation Error", stderr="Compilation timed out.")
-        except FileNotFoundError:
-            return JudgeResult("System Error", stderr=f"Compiler not found: {settings.cxx_compiler}")
-
-        if compile_result.returncode != 0:
-            return JudgeResult("Compilation Error", stderr=compile_result.stderr[-4000:])
-
-        try:
-            run_result = subprocess.run(
-                [str(binary_path)],
-                input=input_data,
+            result = subprocess.run(
+                command,
                 capture_output=True,
                 text=True,
-                timeout=settings.execution_timeout_seconds,
+                timeout=(
+                    settings.compile_timeout_seconds
+                    + settings.execution_timeout_seconds
+                    + 5
+                ),
                 cwd=temp_dir
             )
-        except subprocess.TimeoutExpired:
-            return JudgeResult("Time Limit Exceeded", stderr="Execution time limit exceeded.")
-        except OSError as exc:
-            return JudgeResult("Runtime Error", stderr=str(exc))
 
-        elapsed = int((time.perf_counter() - started) * 1000)
-        if run_result.returncode != 0:
-            verdict = "Runtime Error"
-        elif run_result.stdout.strip() == expected_output.strip():
-            verdict = "Accepted"
-        else:
-            verdict = "Wrong Answer"
+        except subprocess.TimeoutExpired:
+            return JudgeResult(
+                "Time Limit Exceeded",
+                stderr="OS-Core process timed out."
+            )
+
+        except FileNotFoundError:
+            return JudgeResult(
+                "System Error",
+                stderr=f"OS-Core executable not found: {core_path}"
+            )
+
+        except OSError as exc:
+            return JudgeResult(
+                "System Error",
+                stderr=str(exc)
+            )
+
+        # Parse OS-Core JSON response
+        try:
+            data = json.loads(result.stdout)
+        except (json.JSONDecodeError, TypeError):
+            return JudgeResult(
+                "System Error",
+                stderr="Invalid JSON response from OS-Core: "
+                       + result.stderr[-4000:]
+            )
+
+        if result.returncode != 0:
+            return JudgeResult(
+                "System Error",
+                stderr=data.get("stderr", "OS-Core execution failed.")
+            )
+
+        verdict = data.get("verdict", "System Error")
+
+        # Normalize OS-Core verdicts for the backend
+        verdict_mapping = {
+            "Accepted (AC)": "Accepted",
+            "Wrong Answer (WA)": "Wrong Answer",
+            "Compilation Error (CE)": "Compilation Error",
+            "Runtime Error (RE)": "Runtime Error",
+            "Time Limit Exceeded (TLE)": "Time Limit Exceeded"
+        }
+
+        verdict = verdict_mapping.get(verdict, verdict)
+
+        elapsed = data.get(
+            "execution_time_ms",
+            int((time.perf_counter() - started) * 1000)
+        )
 
         return JudgeResult(
-            verdict,
-            stdout=run_result.stdout[-4000:],
-            stderr=run_result.stderr[-4000:],
+            verdict=verdict,
+            stdout=data.get("stdout", "")[-4000:],
+            stderr=data.get("stderr", "")[-4000:],
             execution_time_ms=elapsed
         )

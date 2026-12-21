@@ -1,4 +1,6 @@
-
+#include <chrono>
+#include <sstream>
+#include <iomanip>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -33,6 +35,247 @@ bool readFile(const string& filePath, string& content)
     return !file.bad();
 }
 
+string jsonEscape(const string& value)
+{
+    ostringstream escaped;
+
+    for (unsigned char ch : value)
+    {
+        switch (ch)
+        {
+            case '"':
+                escaped << "\\\"";
+                break;
+
+            case '\\':
+                escaped << "\\\\";
+                break;
+
+            case '\b':
+                escaped << "\\b";
+                break;
+
+            case '\f':
+                escaped << "\\f";
+                break;
+
+            case '\n':
+                escaped << "\\n";
+                break;
+
+            case '\r':
+                escaped << "\\r";
+                break;
+
+            case '\t':
+                escaped << "\\t";
+                break;
+
+            default:
+                if (ch < 0x20)
+                {
+                    escaped << "\\u"
+                            << hex << setw(4) << setfill('0')
+                            << static_cast<int>(ch)
+                            << dec;
+                }
+                else
+                {
+                    escaped << static_cast<char>(ch);
+                }
+        }
+    }
+
+    return escaped.str();
+}
+
+
+int evaluateJson(
+    const string& sourceFile,
+    const string& testcaseDirectory,
+    int timeoutMs
+)
+{
+    auto startTime = chrono::steady_clock::now();
+
+    ostringstream logs;
+    ostringstream programErrors;
+
+    streambuf* originalCout = cout.rdbuf(logs.rdbuf());
+    streambuf* originalCerr = cerr.rdbuf(logs.rdbuf());
+
+    string verdict = "System Error";
+    string actualOutput;
+    string errorOutput;
+    bool infrastructureError = false;
+
+    try
+    {
+        if (!fs::exists(sourceFile) ||
+            !fs::exists(testcaseDirectory) ||
+            !fs::is_directory(testcaseDirectory))
+        {
+            infrastructureError = true;
+            logs << "Invalid source file or testcase directory.";
+        }
+        else
+        {
+            string executablePath = "./submission.out";
+
+            Compiler compiler;
+
+            if (!compiler.compile(sourceFile, executablePath))
+            {
+                verdict = "Compilation Error";
+            }
+            else
+            {
+                TestCaseManager manager;
+                vector<fs::path> inputFiles;
+
+                for (const auto& entry :
+                     fs::directory_iterator(testcaseDirectory))
+                {
+                    if (entry.is_regular_file() &&
+                        entry.path().extension() == ".in")
+                    {
+                        inputFiles.push_back(entry.path());
+                    }
+                }
+
+                sort(inputFiles.begin(), inputFiles.end());
+
+                if (inputFiles.empty())
+                {
+                    infrastructureError = true;
+                    logs << "No test cases found.";
+                }
+                else
+                {
+                    for (const auto& inputPath : inputFiles)
+                    {
+                        int id = stoi(inputPath.stem().string());
+
+                        fs::path outputPath =
+                            inputPath.parent_path() /
+                            (inputPath.stem().string() + ".out");
+
+                        TestCase testCase;
+                        testCase.id = id;
+
+                        if (!fs::exists(outputPath) ||
+                            !readFile(inputPath.string(), testCase.input) ||
+                            !readFile(outputPath.string(),
+                                      testCase.expectedOutput) ||
+                            !manager.addTestCase(testCase))
+                        {
+                            infrastructureError = true;
+                            logs << "Invalid or unreadable testcase.";
+                            break;
+                        }
+                    }
+
+                    if (!infrastructureError)
+                    {
+                        Executor executor;
+                        OutputComparator comparator;
+                        VerdictGenerator generator;
+
+                        vector<TestCase> completed;
+                        vector<string> outputs;
+
+                        ExecutionStatus status =
+                            ExecutionStatus::Success;
+
+                        for (const auto& testCase :
+                             manager.getTestCases())
+                        {
+                            string currentOutput;
+                            string currentError;
+
+                            status = executor.execute(
+                                executablePath,
+                                testCase.input,
+                                currentOutput,
+                                currentError,
+                                timeoutMs
+                            );
+
+                            actualOutput += currentOutput;
+                            errorOutput += currentError;
+
+                            if (status != ExecutionStatus::Success)
+                            {
+                                break;
+                            }
+
+                            completed.push_back(testCase);
+                            outputs.push_back(currentOutput);
+                        }
+
+                        auto results =
+                            comparator.compareAll(completed, outputs);
+
+                        Verdict finalVerdict = generator.generate(
+                            true,
+                            status,
+                            results
+                        );
+
+                        verdict = generator.verdictToString(finalVerdict);
+
+                        if (status == ExecutionStatus::RuntimeError ||
+                            status == ExecutionStatus::ExecutionError)
+                        {
+                            programErrors << errorOutput;
+                        }
+                    }
+                }
+            }
+
+            if (fs::exists(executablePath))
+            {
+                fs::remove(executablePath);
+            }
+        }
+    }
+    catch (const exception& ex)
+    {
+        infrastructureError = true;
+        logs << ex.what();
+    }
+
+    cout.rdbuf(originalCout);
+    cerr.rdbuf(originalCerr);
+
+    auto endTime = chrono::steady_clock::now();
+
+    long long elapsed = chrono::duration_cast<chrono::milliseconds>(
+        endTime - startTime
+    ).count();
+
+    if (infrastructureError)
+    {
+        verdict = "System Error";
+    }
+
+    string finalError = logs.str() + programErrors.str();
+
+    if (infrastructureError)
+    {
+        finalError = logs.str();
+    }
+
+    cout << "{"
+         << "\"verdict\":\"" << jsonEscape(verdict) << "\","
+         << "\"stdout\":\"" << jsonEscape(actualOutput) << "\","
+         << "\"stderr\":\"" << jsonEscape(finalError) << "\","
+         << "\"execution_time_ms\":" << elapsed
+         << "}" << endl;
+
+    return infrastructureError ? 2 : 0;
+}
+
 int main(int argc, char* argv[])
 {
     if (argc < 2)
@@ -62,6 +305,42 @@ int main(int argc, char* argv[])
         bool success = compiler.compile(sourceFile, outputFile);
 
         return success ? 0 : 1;
+    }
+
+
+    if (command == "evaluate-json")
+    {
+        if (argc < 4)
+        {
+            cerr << "Usage: ./judgebox-core evaluate-json "
+                 << "<source-file> <testcase-directory> [timeout-ms]"
+                 << endl;
+            return 1;
+        }
+
+        int timeoutMs = 1000;
+
+        if (argc >= 5)
+        {
+            try
+            {
+                timeoutMs = stoi(argv[4]);
+
+                if (timeoutMs <= 0)
+                {
+                    cerr << "Error: Timeout must be greater than zero."
+                         << endl;
+                    return 1;
+                }
+            }
+            catch (...)
+            {
+                cerr << "Error: Invalid timeout value." << endl;
+                return 1;
+            }
+        }
+
+        return evaluateJson(argv[2], argv[3], timeoutMs);
     }
 
     if (command == "execute")
