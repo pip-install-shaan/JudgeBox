@@ -1,3 +1,4 @@
+
 #include <chrono>
 #include <sstream>
 #include <iomanip>
@@ -33,6 +34,27 @@ bool readFile(const string& filePath, string& content)
     );
 
     return !file.bad();
+}
+
+bool parsePositiveInteger(const string& value, int& result)
+{
+    try
+    {
+        size_t position;
+        int number = stoi(value, &position);
+
+        if (position != value.length() || number <= 0)
+        {
+            return false;
+        }
+
+        result = number;
+        return true;
+    }
+    catch (...)
+    {
+        return false;
+    }
 }
 
 string jsonEscape(const string& value)
@@ -88,7 +110,6 @@ string jsonEscape(const string& value)
 
     return escaped.str();
 }
-
 
 int evaluateJson(
     const string& sourceFile,
@@ -154,7 +175,16 @@ int evaluateJson(
                 {
                     for (const auto& inputPath : inputFiles)
                     {
-                        int id = stoi(inputPath.stem().string());
+                        int id;
+
+                        if (!parsePositiveInteger(
+                                inputPath.stem().string(), id))
+                        {
+                            infrastructureError = true;
+                            logs << "Invalid test case filename: "
+                                 << inputPath.filename();
+                            break;
+                        }
 
                         fs::path outputPath =
                             inputPath.parent_path() /
@@ -307,7 +337,6 @@ int main(int argc, char* argv[])
         return success ? 0 : 1;
     }
 
-
     if (command == "evaluate-json")
     {
         if (argc < 4)
@@ -322,18 +351,7 @@ int main(int argc, char* argv[])
 
         if (argc >= 5)
         {
-            try
-            {
-                timeoutMs = stoi(argv[4]);
-
-                if (timeoutMs <= 0)
-                {
-                    cerr << "Error: Timeout must be greater than zero."
-                         << endl;
-                    return 1;
-                }
-            }
-            catch (...)
+            if (!parsePositiveInteger(argv[4], timeoutMs))
             {
                 cerr << "Error: Invalid timeout value." << endl;
                 return 1;
@@ -381,7 +399,8 @@ int main(int argc, char* argv[])
 
                 if (timeoutMs <= 0)
                 {
-                    cerr << "Error: Timeout must be greater than zero." << endl;
+                    cerr << "Error: Timeout must be greater than zero."
+                         << endl;
                     return 1;
                 }
             }
@@ -580,4 +599,3 @@ int main(int argc, char* argv[])
     cerr << "Error: Unknown command." << endl;
     return 1;
 }
-
