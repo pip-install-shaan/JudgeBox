@@ -18,10 +18,89 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <cstdlib>
+#include <ctime>
 
 namespace
 {
     const std::string CGROUP_MOUNT = "/sys/fs/cgroup";
+
+    // Write to a pipe without allowing SIGPIPE to terminate the judge.
+    ssize_t writeWithoutSigpipe(
+        int fd,
+        const void* data,
+        size_t size
+    )
+    {
+        sigset_t blockedSignals;
+        sigset_t previousSignals;
+        sigset_t pendingSignals;
+
+        sigemptyset(&blockedSignals);
+        sigaddset(&blockedSignals, SIGPIPE);
+
+        if (sigprocmask(
+                SIG_BLOCK,
+                &blockedSignals,
+                &previousSignals
+            ) == -1)
+        {
+            return -1;
+        }
+
+        bool alreadyPending = false;
+
+        if (sigpending(&pendingSignals) == 0)
+        {
+            alreadyPending =
+                sigismember(&pendingSignals, SIGPIPE) == 1;
+        }
+
+        ssize_t result = write(fd, data, size);
+        int writeError = errno;
+
+        // Consume a newly generated SIGPIPE, including after partial writes.
+        if (!alreadyPending &&
+            sigpending(&pendingSignals) == 0 &&
+            sigismember(&pendingSignals, SIGPIPE) == 1)
+        {
+            struct timespec waitTime = {0, 0};
+
+            while (sigtimedwait(
+                       &blockedSignals,
+                       nullptr,
+                       &waitTime
+                   ) == -1 &&
+                   errno == EINTR)
+            {
+            }
+        }
+
+        if (sigprocmask(
+                SIG_SETMASK,
+                &previousSignals,
+                nullptr
+            ) == -1)
+        {
+            return -1;
+        }
+
+        errno = writeError;
+        return result;
+    }
+
+    void killProcessGroup(pid_t pid)
+    {
+        if (pid <= 0)
+        {
+            return;
+        }
+
+        if (kill(-pid, SIGKILL) == -1 &&
+            errno != ESRCH)
+        {
+            kill(pid, SIGKILL);
+        }
+    }
 
     bool writeFile(
         const std::string& path,
@@ -41,7 +120,9 @@ namespace
             value.size()
         );
 
+        int savedError = errno;
         close(fd);
+        errno = savedError;
 
         return written == static_cast<ssize_t>(value.size());
     }
@@ -198,7 +279,6 @@ namespace
                 return false;
             }
 
-            // Prevent swap usage from bypassing the memory limit.
             if (access(
                     (cgroupPath + "/memory.swap.max").c_str(),
                     F_OK
@@ -214,7 +294,6 @@ namespace
                 }
             }
 
-            // Treat the cgroup's processes as one OOM group.
             if (access(
                     (cgroupPath + "/memory.oom.group").c_str(),
                     F_OK
@@ -312,10 +391,8 @@ namespace
             return;
         }
 
-        // Kill any remaining descendants.
         killCgroup(cgroupPath);
 
-        // Wait briefly for the cgroup to become empty.
         for (int attempt = 0; attempt < 100; attempt++)
         {
             std::string events;
@@ -350,9 +427,6 @@ namespace
 
             usleep(10000);
         }
-
-        // If a process remains, leave the cgroup rather than
-        // removing a directory that is still in use.
     }
 
     void closeIfOpen(int& fd)
@@ -362,6 +436,19 @@ namespace
             close(fd);
             fd = -1;
         }
+    }
+
+    bool waitForChild(pid_t pid, int& status)
+    {
+        pid_t result;
+
+        do
+        {
+            result = waitpid(pid, &status, 0);
+        }
+        while (result == -1 && errno == EINTR);
+
+        return result == pid;
     }
 }
 
@@ -488,12 +575,18 @@ ExecutionStatus Executor::execute(
 
     if (pid == 0)
     {
+        setpgid(0, 0);
+
+        struct sigaction defaultAction {};
+        defaultAction.sa_handler = SIG_DFL;
+        sigemptyset(&defaultAction.sa_mask);
+        sigaction(SIGPIPE, &defaultAction, nullptr);
+
         close(inputPipe[1]);
         close(outputPipe[0]);
         close(errorPipe[0]);
         close(gatePipe[1]);
 
-        // Wait until the parent places this process in its cgroup.
         char ready;
 
         ssize_t received;
@@ -537,6 +630,21 @@ ExecutionStatus Executor::execute(
         _exit(127);
     }
 
+    if (setpgid(pid, pid) == -1 &&
+        errno != EACCES &&
+        errno != ESRCH)
+    {
+        kill(pid, SIGKILL);
+
+        int status;
+        waitForChild(pid, status);
+
+        closeAllPipes();
+        cleanupCgroup(cgroupPath);
+
+        return ExecutionStatus::ExecutionError;
+    }
+
     close(inputPipe[0]);
     inputPipe[0] = -1;
 
@@ -549,24 +657,19 @@ ExecutionStatus Executor::execute(
     close(gatePipe[0]);
     gatePipe[0] = -1;
 
-    // Move child into its cgroup before allowing it to execute.
     if (!cgroupPath.empty())
     {
         if (!writeFile(
                 cgroupPath + "/cgroup.procs",
                 std::to_string(pid)))
         {
-            kill(pid, SIGKILL);
+            killProcessGroup(pid);
 
             close(gatePipe[1]);
             gatePipe[1] = -1;
 
             int status;
-
-            while (waitpid(pid, &status, 0) == -1 &&
-                   errno == EINTR)
-            {
-            }
+            waitForChild(pid, status);
 
             closeAllPipes();
             cleanupCgroup(cgroupPath);
@@ -591,14 +694,10 @@ ExecutionStatus Executor::execute(
     if (released != 1)
     {
         killCgroup(cgroupPath);
-        kill(pid, SIGKILL);
+        killProcessGroup(pid);
 
         int status;
-
-        while (waitpid(pid, &status, 0) == -1 &&
-               errno == EINTR)
-        {
-        }
+        waitForChild(pid, status);
 
         closeAllPipes();
         cleanupCgroup(cgroupPath);
@@ -710,7 +809,7 @@ ExecutionStatus Executor::execute(
             {
                 if (totalWritten < input.size())
                 {
-                    ssize_t written = write(
+                    ssize_t written = writeWithoutSigpipe(
                         inputPipe[1],
                         input.data() + totalWritten,
                         input.size() - totalWritten
@@ -721,7 +820,16 @@ ExecutionStatus Executor::execute(
                         totalWritten +=
                             static_cast<size_t>(written);
                     }
-                    else if (written < 0 && errno != EINTR)
+                    else if (written < 0 && errno == EINTR)
+                    {
+                        // Retry on the next poll iteration.
+                    }
+                    else if (written < 0 && errno == EPIPE)
+                    {
+                        closeIfOpen(inputPipe[1]);
+                        inputOpen = false;
+                    }
+                    else if (written < 0)
                     {
                         success = false;
                         closeIfOpen(inputPipe[1]);
@@ -741,11 +849,6 @@ ExecutionStatus Executor::execute(
             {
                 closeIfOpen(inputPipe[1]);
                 inputOpen = false;
-
-                if (totalWritten < input.size())
-                {
-                    success = false;
-                }
             }
         }
 
@@ -835,16 +938,12 @@ ExecutionStatus Executor::execute(
     if (timedOut || !success)
     {
         killCgroup(cgroupPath);
-        kill(pid, SIGKILL);
+        killProcessGroup(pid);
 
         closeAllPipes();
 
         int status;
-
-        while (waitpid(pid, &status, 0) == -1 &&
-               errno == EINTR)
-        {
-        }
+        waitForChild(pid, status);
 
         bool oomKilled = wasOomKilled(
             cgroupPath,
@@ -868,7 +967,7 @@ ExecutionStatus Executor::execute(
 
     closeAllPipes();
 
-    int status;
+    int status = 0;
     pid_t result;
 
     do
@@ -901,13 +1000,12 @@ ExecutionStatus Executor::execute(
     if (timedOut)
     {
         killCgroup(cgroupPath);
-        kill(pid, SIGKILL);
+        killProcessGroup(pid);
 
-        while (waitpid(pid, &status, 0) == -1 &&
-               errno == EINTR)
-        {
-        }
+        waitForChild(pid, status);
     }
+
+    killProcessGroup(pid);
 
     bool oomKilled = wasOomKilled(
         cgroupPath,
@@ -941,5 +1039,10 @@ ExecutionStatus Executor::execute(
         return ExecutionStatus::RuntimeError;
     }
 
-    return ExecutionStatus::RuntimeError;
+    if (WIFSIGNALED(status))
+    {
+        return ExecutionStatus::RuntimeError;
+    }
+
+    return ExecutionStatus::ExecutionError;
 }

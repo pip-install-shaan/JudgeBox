@@ -20,6 +20,12 @@ VERDICT_TEST = tests/verdict_generator_test
 MEMORY_HELPER = tests/memory_hog
 MEMORY_TEST = tests/memory_limit_test
 
+# US-21 Process Management Tests
+US21_STDIN_HELPER = tests/us21_close_stdin
+US21_DESCENDANT_HELPER = tests/us21_descendant
+US21_TEST = tests/us21_process_management_test
+US21_TESTS = $(US21_STDIN_HELPER) $(US21_DESCENDANT_HELPER) $(US21_TEST)
+
 all: $(TARGET)
 
 $(TARGET): $(SOURCES)
@@ -60,30 +66,56 @@ $(MEMORY_HELPER): tests/memory_hog.cpp
 $(MEMORY_TEST): tests/memory_limit_test.cpp src/executor.cpp include/executor.hpp
 	$(CXX) $(CXXFLAGS) tests/memory_limit_test.cpp src/executor.cpp -o $@
 
-test: $(TARGET) $(TEST_HELPER) $(TEST_TARGET) $(TESTCASE_TARGET) $(INPUT_READER) $(INPUT_TEST) $(COMPARATOR_TEST) $(TIMEOUT_HELPER) $(TIMEOUT_TEST) $(VERDICT_TEST) $(MEMORY_HELPER) $(MEMORY_TEST)
+# US-21 helper and test
+$(US21_STDIN_HELPER): tests/us21_close_stdin.cpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+$(US21_DESCENDANT_HELPER): tests/us21_descendant.cpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+$(US21_TEST): tests/us21_process_management_test.cpp src/executor.cpp include/executor.hpp
+	$(CXX) $(CXXFLAGS) tests/us21_process_management_test.cpp src/executor.cpp -o $@
+
+test: $(TARGET) $(TEST_HELPER) $(TEST_TARGET) $(TESTCASE_TARGET) \
+      $(INPUT_READER) $(INPUT_TEST) $(COMPARATOR_TEST) \
+      $(TIMEOUT_HELPER) $(TIMEOUT_TEST) $(VERDICT_TEST) \
+      $(MEMORY_HELPER) $(MEMORY_TEST) $(US21_TESTS)
+
 	@echo "Running US-04 tests..."
 	./$(TEST_TARGET)
+
 	@echo "Running US-05 tests..."
 	./$(TESTCASE_TARGET)
+
 	@echo "Running US-06 tests..."
 	./$(INPUT_TEST)
+
 	@echo "Running US-10 tests..."
 	./$(COMPARATOR_TEST)
+
 	@echo "Running US-11 Timeout Tests..."
 	./$(TIMEOUT_TEST)
+
 	@echo "Running US-11 Verdict Tests..."
 	./$(VERDICT_TEST)
+
 	@echo "Running US-20 Memory Limit Tests..."
 	./$(MEMORY_TEST)
+
 	@echo "Running US-15 JSON Integration Tests..."
 	bash tests/evaluate_json_test.sh
+
 	@echo "Running US-19 Request Validation Tests..."
 	bash tests/us19_request_test.sh
+
+	@echo "Running US-21 Process Management Tests..."
+	./$(US21_TEST)
 
 clean:
 	rm -f $(TARGET) $(TEST_TARGET) $(TEST_HELPER) $(TESTCASE_TARGET) \
 	      $(INPUT_READER) $(INPUT_TEST) $(COMPARATOR_TEST) \
 	      $(TIMEOUT_HELPER) $(TIMEOUT_TEST) $(VERDICT_TEST) \
-	      $(MEMORY_HELPER) $(MEMORY_TEST) submission.out
+	      $(MEMORY_HELPER) $(MEMORY_TEST) \
+	      $(US21_TESTS) submission.out
 
 .PHONY: all test clean
