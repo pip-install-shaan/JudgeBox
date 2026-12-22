@@ -1,14 +1,14 @@
-
 #ifndef EXECUTOR_HPP
 #define EXECUTOR_HPP
 
 #include <string>
 
-// Execution status for US-09
+// Execution status for US-09 and US-20
 enum class ExecutionStatus {
     Success,
     RuntimeError,
     TimeLimitExceeded,
+    MemoryLimitExceeded,
     ExecutionError
 };
 
@@ -42,6 +42,16 @@ public:
         std::string& output,
         std::string& errorOutput,
         int timeoutMs
+    );
+
+    // Extended interface for US-20
+    ExecutionStatus execute(
+        const std::string& executablePath,
+        const std::string& input,
+        std::string& output,
+        std::string& errorOutput,
+        int timeoutMs,
+        size_t memoryLimitMB
     );
 };
 
