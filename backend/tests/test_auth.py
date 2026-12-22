@@ -1,4 +1,11 @@
 
+from datetime import datetime, timedelta, timezone
+
+import jwt
+
+from app.config import settings
+
+
 def register_test_user(client):
     return client.post(
         "/api/users",
@@ -74,3 +81,37 @@ def test_users_endpoint_with_valid_token(client):
 
     assert response.status_code == 200
     assert len(response.json()) == 1
+
+
+def test_invalid_jwt_token_rejected(client):
+    response = client.get(
+        "/api/users",
+        headers={"Authorization": "Bearer invalid.token.value"}
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == (
+        "Invalid or expired authentication token"
+    )
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_expired_jwt_token_rejected(client):
+    expired_token = jwt.encode(
+        {
+            "sub": "1",
+            "exp": datetime.now(timezone.utc) - timedelta(minutes=5)
+        },
+        settings.jwt_secret_key,
+        algorithm=settings.jwt_algorithm
+    )
+
+    response = client.get(
+        "/api/users",
+        headers={"Authorization": "Bearer " + expired_token}
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == (
+        "Invalid or expired authentication token"
+    )
