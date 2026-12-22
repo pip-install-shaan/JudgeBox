@@ -128,6 +128,7 @@ int evaluateJson(
     string verdict = "System Error";
     string actualOutput;
     string errorOutput;
+
     bool infrastructureError = false;
 
     try
@@ -181,8 +182,10 @@ int evaluateJson(
                                 inputPath.stem().string(), id))
                         {
                             infrastructureError = true;
+
                             logs << "Invalid test case filename: "
                                  << inputPath.filename();
+
                             break;
                         }
 
@@ -228,7 +231,8 @@ int evaluateJson(
                                 testCase.input,
                                 currentOutput,
                                 currentError,
-                                timeoutMs
+                                timeoutMs,
+                                128
                             );
 
                             actualOutput += currentOutput;
@@ -252,10 +256,12 @@ int evaluateJson(
                             results
                         );
 
-                        verdict = generator.verdictToString(finalVerdict);
+                        verdict =
+                            generator.verdictToString(finalVerdict);
 
                         if (status == ExecutionStatus::RuntimeError ||
-                            status == ExecutionStatus::ExecutionError)
+                            status == ExecutionStatus::ExecutionError ||
+                            status == ExecutionStatus::MemoryLimitExceeded)
                         {
                             programErrors << errorOutput;
                         }
@@ -315,6 +321,8 @@ int main(int argc, char* argv[])
         cout << "./judgebox-core compile <source-file> [output-file]" << endl;
         cout << "./judgebox-core execute <executable-file> [input]" << endl;
         cout << "./judgebox-core evaluate <source-file> <testcase-directory> [timeout-ms]" << endl;
+        cout << "./judgebox-core evaluate-json <source-file> <testcase-directory> [timeout-ms]" << endl;
+
         return 1;
     }
 
@@ -344,6 +352,7 @@ int main(int argc, char* argv[])
             cerr << "Usage: ./judgebox-core evaluate-json "
                  << "<source-file> <testcase-directory> [timeout-ms]"
                  << endl;
+
             return 1;
         }
 
@@ -382,7 +391,10 @@ int main(int argc, char* argv[])
     {
         if (argc < 4)
         {
-            cerr << "Usage: ./judgebox-core evaluate <source-file> <testcase-directory> [timeout-ms]" << endl;
+            cerr << "Usage: ./judgebox-core evaluate "
+                 << "<source-file> <testcase-directory> [timeout-ms]"
+                 << endl;
+
             return 1;
         }
 
@@ -393,18 +405,7 @@ int main(int argc, char* argv[])
 
         if (argc >= 5)
         {
-            try
-            {
-                timeoutMs = stoi(argv[4]);
-
-                if (timeoutMs <= 0)
-                {
-                    cerr << "Error: Timeout must be greater than zero."
-                         << endl;
-                    return 1;
-                }
-            }
-            catch (...)
+            if (!parsePositiveInteger(argv[4], timeoutMs))
             {
                 cerr << "Error: Invalid timeout value." << endl;
                 return 1;
@@ -450,27 +451,18 @@ int main(int argc, char* argv[])
             }
         }
 
-        sort(
-            inputFiles.begin(),
-            inputFiles.end(),
-            [](const fs::path& a, const fs::path& b)
-            {
-                return a.stem().string() < b.stem().string();
-            }
-        );
+        sort(inputFiles.begin(), inputFiles.end());
 
         for (const fs::path& inputPath : inputFiles)
         {
             int testCaseId;
 
-            try
-            {
-                testCaseId = stoi(inputPath.stem().string());
-            }
-            catch (...)
+            if (!parsePositiveInteger(
+                    inputPath.stem().string(), testCaseId))
             {
                 cerr << "Error: Invalid test case filename: "
                      << inputPath.filename() << endl;
+
                 fs::remove(executablePath);
                 return 1;
             }
@@ -483,6 +475,7 @@ int main(int argc, char* argv[])
             {
                 cerr << "Error: Missing expected output file: "
                      << outputPath << endl;
+
                 fs::remove(executablePath);
                 return 1;
             }
@@ -493,7 +486,9 @@ int main(int argc, char* argv[])
             if (!readFile(inputPath.string(), testCase.input) ||
                 !readFile(outputPath.string(), testCase.expectedOutput))
             {
-                cerr << "Error: Could not read test case files." << endl;
+                cerr << "Error: Could not read test case files."
+                     << endl;
+
                 fs::remove(executablePath);
                 return 1;
             }
@@ -502,6 +497,7 @@ int main(int argc, char* argv[])
             {
                 cerr << "Error: Invalid or duplicate test case ID: "
                      << testCaseId << endl;
+
                 fs::remove(executablePath);
                 return 1;
             }
@@ -512,11 +508,13 @@ int main(int argc, char* argv[])
         if (testCases.empty())
         {
             cerr << "Error: No test cases found." << endl;
+
             fs::remove(executablePath);
             return 1;
         }
 
-        cout << "\n========== TEST CASE EXECUTION ==========" << endl;
+        cout << "\n========== TEST CASE EXECUTION =========="
+             << endl;
 
         Executor executor;
         OutputComparator comparator;
@@ -525,7 +523,9 @@ int main(int argc, char* argv[])
         vector<TestCase> completedTestCases;
         vector<string> actualOutputs;
 
-        ExecutionStatus executionStatus = ExecutionStatus::Success;
+        ExecutionStatus executionStatus =
+            ExecutionStatus::Success;
+
         int failedExecutionTestCase = -1;
 
         for (const TestCase& testCase : testCases)
@@ -533,14 +533,16 @@ int main(int argc, char* argv[])
             string actualOutput;
             string errorOutput;
 
-            cout << "\nRunning Test Case " << testCase.id << "..." << endl;
+            cout << "\nRunning Test Case "
+                 << testCase.id << "..." << endl;
 
             executionStatus = executor.execute(
                 executablePath,
                 testCase.input,
                 actualOutput,
                 errorOutput,
-                timeoutMs
+                timeoutMs,
+                128
             );
 
             if (executionStatus != ExecutionStatus::Success)
@@ -552,7 +554,13 @@ int main(int argc, char* argv[])
                     cout << "Test Case " << testCase.id
                          << ": TIME LIMIT EXCEEDED" << endl;
                 }
-                else
+                else if (executionStatus ==
+                         ExecutionStatus::MemoryLimitExceeded)
+                {
+                    cout << "Test Case " << testCase.id
+                         << ": MEMORY LIMIT EXCEEDED" << endl;
+                }
+                else if (executionStatus == ExecutionStatus::RuntimeError)
                 {
                     cout << "Test Case " << testCase.id
                          << ": RUNTIME ERROR" << endl;
@@ -562,6 +570,11 @@ int main(int argc, char* argv[])
                         cerr << "Program Error Output:\n"
                              << errorOutput << endl;
                     }
+                }
+                else
+                {
+                    cout << "Test Case " << testCase.id
+                         << ": EXECUTION ERROR" << endl;
                 }
 
                 break;
@@ -588,8 +601,11 @@ int main(int argc, char* argv[])
                  << failedExecutionTestCase << "." << endl;
         }
 
-        cout << "\n========== FINAL SUBMISSION VERDICT ==========" << endl;
-        cout << verdictGenerator.verdictToString(finalVerdict) << endl;
+        cout << "\n========== FINAL SUBMISSION VERDICT =========="
+             << endl;
+
+        cout << verdictGenerator.verdictToString(finalVerdict)
+             << endl;
 
         fs::remove(executablePath);
 
@@ -597,5 +613,6 @@ int main(int argc, char* argv[])
     }
 
     cerr << "Error: Unknown command." << endl;
+
     return 1;
 }

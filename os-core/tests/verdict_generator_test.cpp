@@ -1,3 +1,4 @@
+
 #include <iostream>
 #include <vector>
 #include "verdict_generator.hpp"
@@ -20,7 +21,7 @@ int main()
         {2, "20\n", "25\n", false, true}
     };
 
-    cout << "Running US-11 Verdict Tests...\n" << endl;
+    cout << "Running US-20 Verdict Tests...\n" << endl;
 
     // Test 1: Accepted
     Verdict result = generator.generate(
@@ -72,7 +73,17 @@ int main()
     else
         cout << "FAIL: Time Limit Exceeded verdict." << endl;
 
-    // Test 6: Empty test cases
+    // Test 6: Memory Limit Exceeded
+    result = generator.generate(
+        true, ExecutionStatus::MemoryLimitExceeded, passingResults
+    );
+
+    if (result == Verdict::MemoryLimitExceeded)
+        cout << "PASS: Memory Limit Exceeded verdict." << endl;
+    else
+        cout << "FAIL: Memory Limit Exceeded verdict." << endl;
+
+    // Test 7: Empty test cases
     result = generator.generate(
         true, ExecutionStatus::Success, {}
     );
@@ -81,6 +92,13 @@ int main()
         cout << "PASS: Empty test cases rejected." << endl;
     else
         cout << "FAIL: Empty test cases." << endl;
+
+    // Test 8: Verdict string
+    if (generator.verdictToString(Verdict::MemoryLimitExceeded)
+        == "Memory Limit Exceeded (MLE)")
+        cout << "PASS: MLE verdict string." << endl;
+    else
+        cout << "FAIL: MLE verdict string." << endl;
 
     return 0;
 }

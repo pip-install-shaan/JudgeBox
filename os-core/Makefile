@@ -17,6 +17,8 @@ COMPARATOR_TEST = tests/output_comparator_test
 TIMEOUT_HELPER = tests/infinite_loop
 TIMEOUT_TEST = tests/timeout_test
 VERDICT_TEST = tests/verdict_generator_test
+MEMORY_HELPER = tests/memory_hog
+MEMORY_TEST = tests/memory_limit_test
 
 all: $(TARGET)
 
@@ -52,7 +54,13 @@ $(TIMEOUT_TEST): tests/timeout_test.cpp src/executor.cpp include/executor.hpp
 $(VERDICT_TEST): tests/verdict_generator_test.cpp src/verdict_generator.cpp src/executor.cpp src/output_comparator.cpp
 	$(CXX) $(CXXFLAGS) tests/verdict_generator_test.cpp src/verdict_generator.cpp src/executor.cpp src/output_comparator.cpp -o $@
 
-test: $(TARGET) $(TEST_HELPER) $(TEST_TARGET) $(TESTCASE_TARGET) $(INPUT_READER) $(INPUT_TEST) $(COMPARATOR_TEST) $(TIMEOUT_HELPER) $(TIMEOUT_TEST) $(VERDICT_TEST)
+$(MEMORY_HELPER): tests/memory_hog.cpp
+	$(CXX) $(CXXFLAGS) $< -o $@
+
+$(MEMORY_TEST): tests/memory_limit_test.cpp src/executor.cpp include/executor.hpp
+	$(CXX) $(CXXFLAGS) tests/memory_limit_test.cpp src/executor.cpp -o $@
+
+test: $(TARGET) $(TEST_HELPER) $(TEST_TARGET) $(TESTCASE_TARGET) $(INPUT_READER) $(INPUT_TEST) $(COMPARATOR_TEST) $(TIMEOUT_HELPER) $(TIMEOUT_TEST) $(VERDICT_TEST) $(MEMORY_HELPER) $(MEMORY_TEST)
 	@echo "Running US-04 tests..."
 	./$(TEST_TARGET)
 	@echo "Running US-05 tests..."
@@ -65,11 +73,17 @@ test: $(TARGET) $(TEST_HELPER) $(TEST_TARGET) $(TESTCASE_TARGET) $(INPUT_READER)
 	./$(TIMEOUT_TEST)
 	@echo "Running US-11 Verdict Tests..."
 	./$(VERDICT_TEST)
+	@echo "Running US-20 Memory Limit Tests..."
+	./$(MEMORY_TEST)
 	@echo "Running US-15 JSON Integration Tests..."
 	bash tests/evaluate_json_test.sh
 	@echo "Running US-19 Request Validation Tests..."
 	bash tests/us19_request_test.sh
+
 clean:
-	rm -f $(TARGET) $(TEST_TARGET) $(TEST_HELPER) $(TESTCASE_TARGET) $(INPUT_READER) $(INPUT_TEST) $(COMPARATOR_TEST) $(TIMEOUT_HELPER) $(TIMEOUT_TEST) $(VERDICT_TEST) submission.out
+	rm -f $(TARGET) $(TEST_TARGET) $(TEST_HELPER) $(TESTCASE_TARGET) \
+	      $(INPUT_READER) $(INPUT_TEST) $(COMPARATOR_TEST) \
+	      $(TIMEOUT_HELPER) $(TIMEOUT_TEST) $(VERDICT_TEST) \
+	      $(MEMORY_HELPER) $(MEMORY_TEST) submission.out
 
 .PHONY: all test clean

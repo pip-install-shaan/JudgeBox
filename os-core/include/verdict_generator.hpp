@@ -3,6 +3,7 @@
 
 #include "executor.hpp"
 #include "output_comparator.hpp"
+
 #include <vector>
 #include <string>
 
@@ -12,7 +13,8 @@ enum class Verdict
     WrongAnswer,
     CompilationError,
     RuntimeError,
-    TimeLimitExceeded
+    TimeLimitExceeded,
+    MemoryLimitExceeded
 };
 
 class VerdictGenerator

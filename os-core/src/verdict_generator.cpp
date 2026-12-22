@@ -16,6 +16,11 @@ Verdict VerdictGenerator::generate(
         return Verdict::TimeLimitExceeded;
     }
 
+    if (executionStatus == ExecutionStatus::MemoryLimitExceeded)
+    {
+        return Verdict::MemoryLimitExceeded;
+    }
+
     if (executionStatus != ExecutionStatus::Success)
     {
         return Verdict::RuntimeError;
@@ -55,6 +60,9 @@ std::string VerdictGenerator::verdictToString(Verdict verdict) const
 
         case Verdict::TimeLimitExceeded:
             return "Time Limit Exceeded (TLE)";
+
+        case Verdict::MemoryLimitExceeded:
+            return "Memory Limit Exceeded (MLE)";
     }
 
     return "Unknown Verdict";
