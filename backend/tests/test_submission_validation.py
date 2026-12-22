@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.config import settings
 from app.routes import submissions as submissions_routes
 
 
@@ -185,7 +186,8 @@ def test_valid_cpp_submission_passes(client, monkeypatch):
     )
 
     headers = get_headers(client)
-    problem_id = create_problem(client, headers["Authorization"].replace("Bearer ", ""))
+    token = headers["Authorization"].replace("Bearer ", "")
+    problem_id = create_problem(client, token)
 
     response = client.post(
         "/api/submissions",
@@ -210,10 +212,8 @@ def test_valid_cplusplus_submission_is_normalized(client, monkeypatch):
     )
 
     headers = get_headers(client)
-    problem_id = create_problem(
-        client,
-        headers["Authorization"].replace("Bearer ", "")
-    )
+    token = headers["Authorization"].replace("Bearer ", "")
+    problem_id = create_problem(client, token)
 
     response = client.post(
         "/api/submissions",
@@ -227,3 +227,110 @@ def test_valid_cplusplus_submission_is_normalized(client, monkeypatch):
 
     assert response.status_code == 201
     assert response.json()["language"] == "cpp"
+
+
+# Additional US-23 backend API testing
+
+
+def test_oversized_source_code_rejected(client):
+    headers = get_headers(client)
+
+    token = headers["Authorization"].replace("Bearer ", "")
+    problem_id = create_problem(client, token)
+
+    oversized_source = "a" * (settings.max_source_bytes + 1)
+
+    response = client.post(
+        "/api/submissions",
+        headers=headers,
+        json={
+            "problem_id": problem_id,
+            "language": "cpp",
+            "source_code": oversized_source
+        }
+    )
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == "Source code is too large"
+
+
+def test_problem_without_test_cases_rejected(client):
+    headers = get_headers(client)
+
+    response = client.post(
+        "/api/problems",
+        headers=headers,
+        json={
+            "title": "Problem Without Test Cases",
+            "description": "Testing missing test cases"
+        }
+    )
+
+    assert response.status_code == 201
+    problem_id = response.json()["id"]
+
+    submission_response = client.post(
+        "/api/submissions",
+        headers=headers,
+        json={
+            "problem_id": problem_id,
+            "language": "cpp",
+            "source_code": "int main() { return 0; }"
+        }
+    )
+
+    assert submission_response.status_code == 409
+    assert submission_response.json()["detail"] == (
+        "This problem has no test cases configured"
+    )
+
+
+def test_submission_returns_complete_json_response(client, monkeypatch):
+    monkeypatch.setattr(
+        submissions_routes,
+        "judge_cpp",
+        fake_judge_cpp
+    )
+
+    headers = get_headers(client)
+
+    token = headers["Authorization"].replace("Bearer ", "")
+    problem_id = create_problem(client, token)
+
+    response = client.post(
+        "/api/submissions",
+        headers=headers,
+        json={
+            "problem_id": problem_id,
+            "language": "cpp",
+            "source_code": "int main() { return 0; }"
+        }
+    )
+
+    assert response.status_code == 201
+    assert response.headers["content-type"].startswith("application/json")
+
+    data = response.json()
+
+    required_fields = {
+        "id",
+        "user_id",
+        "problem_id",
+        "language",
+        "verdict",
+        "stdout",
+        "stderr",
+        "execution_time_ms",
+        "created_at"
+    }
+
+    assert required_fields.issubset(data.keys())
+    assert data["problem_id"] == problem_id
+    assert data["language"] == "cpp"
+    assert data["verdict"] == "Accepted"
+    assert data["stdout"] == "5\n"
+    assert data["stderr"] == ""
+    assert data["execution_time_ms"] == 10
+    assert data["id"] is not None
+    assert data["user_id"] is not None
+    assert data["created_at"] is not None
