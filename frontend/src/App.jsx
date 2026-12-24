@@ -1,0 +1,56 @@
+
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+} from "react-router-dom";
+
+import Navbar from "./components/Navbar";
+import Footer from "./components/Footer";
+import Home from "./pages/Home";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import Dashboard from "./pages/Dashboard";
+import Problems from "./pages/Problems";
+import Submissions from "./pages/Submissions";
+
+function AppContent() {
+  const location = useLocation();
+
+  const showNavbar = [
+    "/",
+    "/problems",
+    "/submissions",
+    "/dashboard",
+  ].includes(location.pathname);
+
+  return (
+    <>
+      {showNavbar && <Navbar />}
+
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/problems" element={<Problems />} />
+        <Route path="/submissions" element={<Submissions />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/dashboard" element={<Dashboard />} />
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      {showNavbar && <Footer />}
+    </>
+  );
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <AppContent />
+    </BrowserRouter>
+  );
+}
+
+export default App;
