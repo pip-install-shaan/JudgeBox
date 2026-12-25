@@ -1,15 +1,28 @@
 
-import { Link, useLocation } from "react-router-dom";
-import { Code2, LogIn, UserPlus } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Code2, LogIn, UserPlus, LayoutDashboard, LogOut } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 
 function Navbar() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { isAuthenticated, logout } = useAuth();
 
   const navLinks = [
     { name: "Home", path: "/" },
     { name: "Problems", path: "/problems" },
-    { name: "Submissions", path: "/submissions" },
+    ...(isAuthenticated
+      ? [
+          { name: "Submissions", path: "/submissions" },
+          { name: "Dashboard", path: "/dashboard" },
+        ]
+      : []),
   ];
+
+  const handleLogout = () => {
+    logout();
+    navigate("/", { replace: true });
+  };
 
   return (
     <nav className="navbar">
@@ -34,13 +47,25 @@ function Navbar() {
         </div>
 
         <div className="nav-actions">
-          <Link to="/login" className="login-btn">
-            <LogIn size={17} /> Login
-          </Link>
+          {isAuthenticated ? (
+            <button
+              type="button"
+              className="login-btn"
+              onClick={handleLogout}
+            >
+              <LogOut size={17} /> Logout
+            </button>
+          ) : (
+            <>
+              <Link to="/login" className="login-btn">
+                <LogIn size={17} /> Login
+              </Link>
 
-          <Link to="/register" className="register-btn">
-            <UserPlus size={17} /> Get Started
-          </Link>
+              <Link to="/register" className="register-btn">
+                <UserPlus size={17} /> Get Started
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </nav>
