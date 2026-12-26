@@ -741,3 +741,68 @@ footer {
     padding: 25px;
   }
 }
+
+/* Problem Details - US-27 */
+.problem-details {
+  margin-top: 30px;
+}
+
+.problem-description {
+  margin-top: 30px;
+  padding: 28px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  line-height: 1.8;
+}
+
+.problem-description h2 {
+  margin-bottom: 15px;
+  color: #172033;
+  font-size: 20px;
+}
+
+.problem-description p {
+  color: #475569;
+  white-space: pre-wrap;
+}
+
+.problem-actions {
+  margin-top: 25px;
+  display: flex;
+  justify-content: flex-start;
+}
+
+.problem-actions .auth-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  padding: 13px 24px;
+}
+
+.problem-table a.problem-row {
+  color: inherit;
+  text-decoration: none;
+}
+
+.problem-table a.problem-row:hover {
+  background: #f1f5f9;
+}
+
+.problem-table .problem-header {
+  pointer-events: none;
+}
+.problem-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #aab4c8;
+  margin-bottom: 25px;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.problem-back:hover {
+  color: #60a5fa;
+}
