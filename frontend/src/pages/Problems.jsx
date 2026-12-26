@@ -1,22 +1,83 @@
 
-import { useState } from "react";
-import { Search, Code2, CheckCircle2, Circle } from "lucide-react";
-
-const problems = [
-  { id: 1, title: "Two Sum", difficulty: "Easy", topic: "Arrays" },
-  { id: 2, title: "Reverse a String", difficulty: "Easy", topic: "Strings" },
-  { id: 3, title: "Binary Search", difficulty: "Medium", topic: "Searching" },
-  { id: 4, title: "Merge Two Sorted Lists", difficulty: "Medium", topic: "Linked Lists" },
-  { id: 5, title: "Longest Substring Without Repeating Characters", difficulty: "Hard", topic: "Strings" },
-];
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Search, Code2, Circle, RefreshCw } from "lucide-react";
+import api from "../services/api";
 
 function Problems() {
+  const [problems, setProblems] = useState([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    api
+      .get("/problems")
+      .then((response) => {
+        if (!Array.isArray(response.data)) {
+          throw new Error("Invalid response received from the server.");
+        }
+
+        if (active) {
+          setProblems(response.data);
+          setError("");
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(
+            err.response?.data?.detail ||
+              err.message ||
+              "Unable to load problems. Please try again."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleRetry = async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await api.get("/problems");
+
+      if (!Array.isArray(response.data)) {
+        throw new Error("Invalid response received from the server.");
+      }
+
+      setProblems(response.data);
+    } catch (err) {
+      setError(
+        err.response?.data?.detail ||
+          err.message ||
+          "Unable to load problems. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const filteredProblems = problems.filter((problem) => {
-    const matchesSearch = problem.title.toLowerCase().includes(search.toLowerCase());
-    const matchesFilter = filter === "All" || problem.difficulty === filter;
+    const matchesSearch = problem.title
+      .toLowerCase()
+      .includes(search.toLowerCase());
+
+    const matchesFilter =
+      filter === "All" ||
+      problem.difficulty.toLowerCase() === filter.toLowerCase();
+
     return matchesSearch && matchesFilter;
   });
 
@@ -29,12 +90,14 @@ function Problems() {
             <h1>Programming Problems</h1>
             <p>Sharpen your skills with coding challenges in C and C++.</p>
           </div>
+
           <Code2 size={42} className="heading-icon" />
         </div>
 
         <div className="problem-toolbar">
           <div className="search-box">
             <Search size={19} />
+
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -42,41 +105,74 @@ function Problems() {
             />
           </div>
 
-          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option>All</option>
-            <option>Easy</option>
-            <option>Medium</option>
-            <option>Hard</option>
+          <select
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
+            <option value="All">All</option>
+            <option value="Easy">Easy</option>
+            <option value="Medium">Medium</option>
+            <option value="Hard">Hard</option>
           </select>
         </div>
 
-        <div className="problem-table">
-          <div className="problem-row problem-header">
-            <span>Status</span>
-            <span>Problem</span>
-            <span>Topic</span>
-            <span>Difficulty</span>
+        {loading && (
+          <p className="empty-state">Loading problems...</p>
+        )}
+
+        {!loading && error && (
+          <div className="empty-state" role="alert">
+            <p>{error}</p>
+
+            <button type="button" onClick={handleRetry}>
+              <RefreshCw size={16} /> Try Again
+            </button>
           </div>
+        )}
 
-          {filteredProblems.map((problem) => (
-            <div className="problem-row" key={problem.id}>
-              <span className="problem-status">
-                <Circle size={17} />
-              </span>
-              <span className="problem-title">
-                {problem.id}. {problem.title}
-              </span>
-              <span className="problem-topic">{problem.topic}</span>
-              <span className={`difficulty ${problem.difficulty.toLowerCase()}`}>
-                {problem.difficulty}
-              </span>
+        {!loading && !error && problems.length === 0 && (
+          <p className="empty-state">
+            No programming problems are available yet.
+          </p>
+        )}
+
+        {!loading && !error && problems.length > 0 && (
+          <div className="problem-table">
+            <div className="problem-row problem-header">
+              <span>Status</span>
+              <span>Problem</span>
+              <span>Difficulty</span>
             </div>
-          ))}
 
-          {filteredProblems.length === 0 && (
-            <p className="empty-state">No problems found.</p>
-          )}
-        </div>
+            {filteredProblems.map((problem) => (
+              <Link
+                to={`/problems/${problem.id}`}
+                className="problem-row"
+                key={problem.id}
+              >
+                <span className="problem-status">
+                  <Circle size={17} />
+                </span>
+
+                <span className="problem-title">
+                  {problem.id}. {problem.title}
+                </span>
+
+                <span
+                  className={`difficulty ${problem.difficulty.toLowerCase()}`}
+                >
+                  {problem.difficulty}
+                </span>
+              </Link>
+            ))}
+
+            {filteredProblems.length === 0 && (
+              <p className="empty-state">
+                No problems match your search.
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

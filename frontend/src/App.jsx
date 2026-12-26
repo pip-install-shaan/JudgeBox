@@ -1,4 +1,3 @@
-
 import {
   BrowserRouter,
   Routes,
@@ -14,6 +13,7 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
 import Problems from "./pages/Problems";
+import ProblemDetails from "./pages/ProblemDetails";
 import Submissions from "./pages/Submissions";
 
 function AppContent() {
@@ -24,7 +24,8 @@ function AppContent() {
     "/problems",
     "/submissions",
     "/dashboard",
-  ].includes(location.pathname);
+  ].includes(location.pathname) ||
+    location.pathname.startsWith("/problems/");
 
   return (
     <>
@@ -33,6 +34,11 @@ function AppContent() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/problems" element={<Problems />} />
+        <Route path="/problems/:problemId" element={<ProblemDetails />} />
+        <Route
+          path="/problems/:problemId/solve"
+          element={<Navigate to="/problems" replace />}
+        />
         <Route path="/submissions" element={<Submissions />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
@@ -40,6 +46,7 @@ function AppContent() {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+
       {showNavbar && <Footer />}
     </>
   );
