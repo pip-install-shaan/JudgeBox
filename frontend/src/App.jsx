@@ -7,6 +7,7 @@ import {
 } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
+import CreateProblem from "./pages/CreateProblem";
 import Footer from "./components/Footer";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
@@ -34,6 +35,7 @@ function AppContent() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/problems" element={<Problems />} />
+        <Route path="/problems/create" element={<CreateProblem />} />
         <Route path="/problems/:problemId" element={<ProblemDetails />} />
         <Route
           path="/problems/:problemId/solve"
