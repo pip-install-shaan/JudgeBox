@@ -806,3 +806,164 @@ footer {
 .problem-back:hover {
   color: #60a5fa;
 }
+
+/* Create Problem Page */
+.create-problem-container {
+  max-width: 900px;
+}
+
+.create-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #94a3b8;
+  text-decoration: none;
+  margin-bottom: 28px;
+  transition: color 0.2s ease;
+}
+
+.create-back-link:hover {
+  color: #60a5fa;
+}
+
+.create-problem-form {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 30px;
+  background: #111a2e;
+  border: 1px solid #263653;
+  border-radius: 12px;
+}
+
+.create-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.create-form-group label {
+  color: #e2e8f0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.create-form-group input,
+.create-form-group textarea,
+.create-form-group select {
+  width: 100%;
+  padding: 13px 15px;
+  background: #080d1b;
+  border: 1px solid #263653;
+  border-radius: 8px;
+  color: #e5eaf5;
+  font: inherit;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.create-form-group input:focus,
+.create-form-group textarea:focus,
+.create-form-group select:focus {
+  border-color: #3b82f6;
+}
+
+.create-form-group textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.create-form-group small,
+.create-form-help {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.create-form-divider {
+  height: 1px;
+  background: #263653;
+}
+
+.create-problem-form h2 {
+  margin-bottom: 8px;
+  font-size: 20px;
+  color: #e5eaf5;
+}
+
+.create-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 14px;
+  margin-top: 5px;
+}
+
+.create-cancel-button,
+.create-form-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.create-cancel-button {
+  color: #cbd5e1;
+  border: 1px solid #334155;
+  background: transparent;
+}
+
+.create-form-actions button {
+  color: white;
+  background: #2563eb;
+  border: none;
+}
+
+.create-form-actions button:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.create-form-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.create-form-error {
+  padding: 13px 15px;
+  color: #fecaca;
+  background: #451a1a;
+  border: 1px solid #7f1d1d;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.login-error {
+  color: #fca5a5;
+  font-size: 13px;
+  margin: 12px 0;
+}
+
+@media (max-width: 600px) {
+  .create-problem-form {
+    padding: 20px;
+  }
+
+  .create-problem-container .page-heading h1 {
+    font-size: 27px;
+  }
+
+  .create-form-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .create-form-actions button,
+  .create-cancel-button {
+    width: 100%;
+  }
+}
