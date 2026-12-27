@@ -1,0 +1,30 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+
+    image: judgebox-backend:latest
+    container_name: judgebox-api
+
+    ports:
+      - "8000:8000"
+
+    env_file:
+      - backend/.env
+
+    environment:
+      DATABASE_URL: sqlite:////data/judgebox.db
+      OS_CORE_EXECUTABLE: /app/os-core/judgebox-core
+      CXX_COMPILER: g++
+      JUDGE_MEMORY_LIMIT_MB: "0"
+
+    volumes:
+      - judgebox_data:/data
+
+    mem_limit: 512m
+
+    restart: unless-stopped
+
+volumes:
+  judgebox_data:
