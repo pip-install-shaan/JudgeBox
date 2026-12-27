@@ -8,6 +8,7 @@
 #include <fstream>
 #include <filesystem>
 #include <algorithm>
+#include <cstdlib>
 #include <iterator>
 
 #include "compiler.hpp"
@@ -18,6 +19,35 @@
 
 using namespace std;
 namespace fs = std::filesystem;
+
+
+size_t getMemoryLimitMB()
+{
+    const char* value = getenv("JUDGE_MEMORY_LIMIT_MB");
+
+    if (value == nullptr)
+    {
+        return 128;
+    }
+
+    try
+    {
+        size_t position = 0;
+        unsigned long long limit = stoull(value, &position);
+
+        if (position != string(value).length())
+        {
+            return 128;
+        }
+
+        return static_cast<size_t>(limit);
+    }
+    catch (...)
+    {
+        return 128;
+    }
+}
+
 
 bool readFile(const string& filePath, string& content)
 {
@@ -232,7 +262,7 @@ int evaluateJson(
                                 currentOutput,
                                 currentError,
                                 timeoutMs,
-                                128
+                                getMemoryLimitMB()
                             );
 
                             actualOutput += currentOutput;
@@ -542,7 +572,7 @@ int main(int argc, char* argv[])
                 actualOutput,
                 errorOutput,
                 timeoutMs,
-                128
+                getMemoryLimitMB()
             );
 
             if (executionStatus != ExecutionStatus::Success)

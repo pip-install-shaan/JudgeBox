@@ -19,7 +19,11 @@ router = APIRouter(prefix="/users", tags=["Users"])
 
 
 # POST /users - Register a new user
-@router.post("", response_model=UserOut)
+@router.post(
+    "",
+    response_model=UserOut,
+    status_code=status.HTTP_201_CREATED
+)
 def register_user(
     user: UserCreate,
     db: Session = Depends(get_db)
