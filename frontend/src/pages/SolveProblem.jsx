@@ -12,6 +12,75 @@ int main() {
     return 0;
 }`;
 
+function getSubmissionError(err) {
+  const status = err.response?.status;
+
+  if (!err.response) {
+    return "Unable to connect to JudgeBox. Please check that the backend server is running.";
+  }
+
+  switch (status) {
+    case 400:
+      return "Invalid submission. Please check your code and submission details.";
+
+    case 401:
+      return "Your session has expired or you are not logged in. Please log in again.";
+
+    case 403:
+      return "You are not authorized to perform this action.";
+
+    case 404:
+      return "The selected problem could not be found.";
+
+    case 409:
+      return (
+        err.response.data?.detail ||
+        "This problem is not ready for submissions because test cases are not configured."
+      );
+
+    case 413:
+      return "Your submitted code is too large. Please reduce its size and try again.";
+
+    case 422:
+      return (
+        err.response.data?.detail ||
+        "Invalid submission data. Please check your submission."
+      );
+
+    default:
+      if (status >= 500) {
+        return "The server encountered an error. Please try again later.";
+      }
+
+      return (
+        err.response.data?.detail ||
+        "Submission failed. Please try again."
+      );
+  }
+}
+
+function getVerdictClass(verdict) {
+  switch (verdict) {
+    case "Accepted":
+      return "verdict-accepted";
+
+    case "Wrong Answer":
+      return "verdict-wrong-answer";
+
+    case "Compilation Error":
+      return "verdict-compilation-error";
+
+    case "Runtime Error":
+      return "verdict-runtime-error";
+
+    case "Time Limit Exceeded":
+      return "verdict-time-limit";
+
+    default:
+      return "verdict-unknown";
+  }
+}
+
 function SolveProblem() {
   const { problemId } = useParams();
 
@@ -37,7 +106,7 @@ function SolveProblem() {
         if (active) {
           setError(
             err.response?.data?.detail ||
-              "Unable to load problem details."
+              "Unable to load problem details. Please try again."
           );
         }
       })
@@ -54,6 +123,10 @@ function SolveProblem() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+
+    if (submitting) {
+      return;
+    }
 
     if (!sourceCode.trim()) {
       setError("Please enter your C++ code before submitting.");
@@ -73,10 +146,7 @@ function SolveProblem() {
 
       setResult(response.data);
     } catch (err) {
-      setError(
-        err.response?.data?.detail ||
-          "Submission failed. Please try again."
-      );
+      setError(getSubmissionError(err));
     } finally {
       setSubmitting(false);
     }
@@ -96,9 +166,13 @@ function SolveProblem() {
     return (
       <div className="platform-page">
         <div className="platform-container">
-          <p className="create-form-error" role="alert">{error}</p>
+          <p className="create-form-error" role="alert">
+            {error}
+          </p>
+
           <Link to="/problems" className="problem-back">
-            <ArrowLeft size={18} /> Back to Problems
+            <ArrowLeft size={18} />
+            Back to Problems
           </Link>
         </div>
       </div>
@@ -109,17 +183,22 @@ function SolveProblem() {
     <div className="platform-page solve-page">
       <div className="platform-container">
         <Link to={`/problems/${problemId}`} className="problem-back">
-          <ArrowLeft size={18} /> Back to Problem
+          <ArrowLeft size={18} />
+          Back to Problem
         </Link>
 
         <div className="page-heading">
           <div>
             <span className="eyebrow">CODE SUBMISSION</span>
             <h1>{problem.title}</h1>
-            <span className={`difficulty ${problem.difficulty.toLowerCase()}`}>
+
+            <span
+              className={`difficulty ${problem.difficulty.toLowerCase()}`}
+            >
               {problem.difficulty}
             </span>
           </div>
+
           <Code2 size={42} className="heading-icon" />
         </div>
 
@@ -145,11 +224,16 @@ function SolveProblem() {
           />
 
           {error && (
-            <p className="create-form-error" role="alert">{error}</p>
+            <p className="create-form-error" role="alert">
+              {error}
+            </p>
           )}
 
           <div className="create-form-actions">
-            <button type="submit" disabled={submitting || !sourceCode.trim()}>
+            <button
+              type="submit"
+              disabled={submitting || !sourceCode.trim()}
+            >
               <Send size={16} />
               {submitting ? "Submitting..." : "Submit Solution"}
             </button>
@@ -159,26 +243,36 @@ function SolveProblem() {
         {result && (
           <section className="submission-result" aria-live="polite">
             <h2>Submission Result</h2>
-            <p><strong>Submission ID:</strong> {result.id}</p>
-            <p><strong>Verdict:</strong> {result.verdict}</p>
+
+            <p>
+              <strong>Submission ID:</strong> {result.id}
+            </p>
+
+            <p>
+              <strong>Verdict:</strong>{" "}
+              <span className={getVerdictClass(result.verdict)}>
+                {result.verdict}
+              </span>
+            </p>
+
             <p>
               <strong>Execution Time:</strong>{" "}
               {result.execution_time_ms ?? "N/A"} ms
             </p>
 
-            {result.stdout && (
-              <div>
-                <h3>Program Output</h3>
-                <pre>{result.stdout}</pre>
-              </div>
-            )}
+            <div>
+              <h3>Program Output</h3>
+              <pre>
+                {result.stdout || "No standard output."}
+              </pre>
+            </div>
 
-            {result.stderr && (
-              <div>
-                <h3>Error Output</h3>
-                <pre>{result.stderr}</pre>
-              </div>
-            )}
+            <div>
+              <h3>Error Output</h3>
+              <pre>
+                {result.stderr || "No error output."}
+              </pre>
+            </div>
           </section>
         )}
       </div>
