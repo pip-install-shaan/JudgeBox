@@ -1077,3 +1077,141 @@ footer {
     padding: 12px;
   }
 }
+
+/* =========================================
+   US-31: Submission History and Details
+========================================= */
+
+.submission-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 45px 20px;
+  margin-top: 25px;
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+}
+
+.submission-message p {
+  margin: 0;
+}
+
+.submission-details-link,
+.submission-back-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  text-decoration: none;
+  color: #3867f5;
+  font-weight: 600;
+}
+
+.submission-details-link:hover,
+.submission-back-link:hover {
+  text-decoration: underline;
+}
+
+.submission-detail-card,
+.submission-output-card {
+  padding: 24px;
+  margin-top: 24px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+}
+
+.submission-detail-card h2,
+.submission-output-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 0;
+  margin-bottom: 20px;
+}
+
+.submission-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 25px;
+}
+
+.submission-detail-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.submission-detail-grid span {
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.submission-detail-grid strong {
+  overflow-wrap: anywhere;
+}
+
+.submission-output-card pre {
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 18px;
+  min-height: 55px;
+  background: #111827;
+  color: #e5e7eb;
+  border-radius: 8px;
+  font-family: monospace;
+  font-size: 14px;
+}
+
+.submission-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.submission-status.accepted {
+  color: #16a34a;
+}
+
+.submission-status.wrong-answer,
+.submission-status.compilation-error,
+.submission-status.runtime-error,
+.submission-status.time-limit-exceeded {
+  color: #dc2626;
+}
+
+.submission-status.pending {
+  color: #d97706;
+}
+
+@media (max-width: 768px) {
+  .submission-detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .problem-table {
+    overflow-x: auto;
+  }
+
+  .submission-row {
+    min-width: 850px;
+  }
+}
+
+@media (max-width: 480px) {
+  .submission-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .submission-detail-card,
+  .submission-output-card {
+    padding: 16px;
+  }
+}

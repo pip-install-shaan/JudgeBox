@@ -18,6 +18,7 @@ import Problems from "./pages/Problems";
 import ProblemDetails from "./pages/ProblemDetails";
 import SolveProblem from "./pages/SolveProblem";
 import Submissions from "./pages/Submissions";
+import SubmissionDetails from "./pages/SubmissionDetails";
 
 function AppContent() {
   const location = useLocation();
@@ -25,7 +26,9 @@ function AppContent() {
   const showNavbar =
     ["/", "/problems", "/submissions", "/dashboard"].includes(
       location.pathname
-    ) || location.pathname.startsWith("/problems/");
+    ) ||
+    location.pathname.startsWith("/problems/") ||
+    location.pathname.startsWith("/submissions/");
 
   return (
     <>
@@ -33,6 +36,7 @@ function AppContent() {
 
       <Routes>
         <Route path="/" element={<Home />} />
+
         <Route path="/problems" element={<Problems />} />
         <Route path="/problems/create" element={<CreateProblem />} />
 
@@ -47,6 +51,12 @@ function AppContent() {
         />
 
         <Route path="/submissions" element={<Submissions />} />
+
+        <Route
+          path="/submissions/:submissionId"
+          element={<SubmissionDetails />}
+        />
+
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/dashboard" element={<Dashboard />} />
