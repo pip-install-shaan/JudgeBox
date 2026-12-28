@@ -35,9 +35,9 @@ jobs:
         working-directory: frontend
         run: npm run build
 
-  backend:
+    backend:
     name: Backend Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
@@ -63,7 +63,7 @@ jobs:
 
   os-core:
     name: OS Core Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
