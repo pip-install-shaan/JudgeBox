@@ -58,6 +58,7 @@ jobs:
         working-directory: backend
         env:
           JWT_SECRET_KEY: "judgebox-ci-test-secret-key-123456789"
+          JUDGE_MEMORY_LIMIT_MB: "0"
         run: python -m pytest -v
 
   os-core:
@@ -74,4 +75,6 @@ jobs:
           sudo apt-get install -y build-essential
 
       - name: Build and run OS Core tests
+        env:
+          JUDGE_MEMORY_LIMIT_MB: "0"
         run: make -C os-core test

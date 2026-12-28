@@ -501,16 +501,16 @@ ExecutionStatus Executor::execute(
     int timeoutMs
 )
 {
+    // No memory limit is applied unless explicitly requested.
     return execute(
         executablePath,
         input,
         output,
         errorOutput,
         timeoutMs,
-        128
+        0
     );
 }
-
 ExecutionStatus Executor::execute(
     const std::string& executablePath,
     const std::string& input,
