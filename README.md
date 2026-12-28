@@ -319,23 +319,43 @@ All required CI checks must pass before a pull request is accepted.
 
 ## Screenshots
 
-Add genuine screenshots of the completed application to `docs/screenshots/`. Recommended screenshots include:
+The following screenshots provide visual evidence of the JudgeBox application, its API, authentication, and OS-core testing.
 
-- `login.png` and `register.png` — authentication screens.
-- `problems.png` and `problem-detail.png` — problem catalogue and details.
-- `create-problem.png` — problem creation.
-- `submission.png` and `verdict.png` — code submission and result.
-- `history.png` — submission history.
-- `mobile-view.png` — responsive phone layout.
+### Application Screenshots
 
-For example, once a screenshot is added, embed it using:
+**Home Screen**
 
-```markdown
-![JudgeBox Login](docs/screenshots/login.png)
-```
+![JudgeBox Home Screen](docs/screenshots/home_screen.png)
 
-Only add screenshots that show the actual implemented application.
+**Registration Screen**
 
+![JudgeBox Registration](docs/screenshots/register_screen.png)
+
+**Problem Screen**
+
+![JudgeBox Problem Screen](docs/screenshots/Problem_screen.png)
+
+### Backend and API Screenshots
+
+**API Documentation**
+
+![JudgeBox API](docs/screenshots/api_screen.png)
+
+**Backend Health Status**
+
+![Backend Health Status](docs/screenshots/health_status.png)
+
+**JWT Authentication Testing**
+
+![JWT Authentication Testing](docs/screenshots/jwt_testing.png)
+
+### OS Core Testing
+
+**OS Core Test Results**
+
+![OS Core Tests](docs/screenshots/os_core_tests.png)
+
+All screenshots are included as evidence of the implemented application and project testing.
 ## Team Members and Ownership
 
 The following ownership summary is based on the assigned JudgeBox GitHub user stories across all three development sprints. US-35 is a shared team responsibility.
