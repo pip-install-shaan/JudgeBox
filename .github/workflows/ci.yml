@@ -81,4 +81,4 @@ jobs:
       - name: Build and run OS Core tests
         env:
           JUDGE_MEMORY_LIMIT_MB: "0"
-        run: make -C os-core test
+        run: sudo make -C os-core test
