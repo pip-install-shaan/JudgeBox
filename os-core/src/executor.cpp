@@ -166,179 +166,202 @@ namespace
         return false;
     }
 
-    bool findCgroupParent(std::string& parent)
+
+bool findCgroupParent(
+    std::string& parent,
+    std::string& diagnostic
+)
+{
+    std::ifstream file("/proc/self/cgroup");
+
+    if (!file)
     {
-        std::ifstream file("/proc/self/cgroup");
-
-        if (!file)
-        {
-            return false;
-        }
-
-        std::string line;
-        std::string relativePath;
-
-        while (std::getline(file, line))
-        {
-            if (line.rfind("0::", 0) == 0)
-            {
-                relativePath = line.substr(3);
-                break;
-            }
-        }
-
-        if (relativePath.empty())
-        {
-            return false;
-        }
-
-        while (true)
-        {
-            std::string candidate =
-                CGROUP_MOUNT + relativePath;
-
-            std::string controllers;
-
-            if (access(candidate.c_str(), W_OK | X_OK) == 0 &&
-                readFile(
-                    candidate + "/cgroup.subtree_control",
-                    controllers
-                ) &&
-                containsWord(controllers, "memory"))
-            {
-                parent = candidate;
-                return true;
-            }
-
-            if (relativePath == "/")
-            {
-                break;
-            }
-
-            size_t position = relativePath.find_last_of('/');
-
-            if (position == std::string::npos || position == 0)
-            {
-                relativePath = "/";
-            }
-            else
-            {
-                relativePath =
-                    relativePath.substr(0, position);
-            }
-        }
-
+        diagnostic = "Cannot read /proc/self/cgroup";
         return false;
     }
 
-    bool createMemoryCgroup(
-        size_t memoryLimitMB,
-        std::string& cgroupPath,
-        unsigned long long& initialOomKills
-    )
+    std::string line;
+    std::string relativePath;
+
+    while (std::getline(file, line))
     {
-        if (memoryLimitMB == 0)
+        if (line.rfind("0::", 0) == 0)
         {
+            relativePath = line.substr(3);
+            break;
+        }
+    }
+
+    if (relativePath.empty())
+    {
+        diagnostic = "Could not find cgroup v2 path";
+        return false;
+    }
+
+    while (true)
+    {
+        std::string candidate = CGROUP_MOUNT + relativePath;
+        std::string controllers;
+
+        if (access(candidate.c_str(), W_OK | X_OK) == 0 &&
+            readFile(candidate + "/cgroup.subtree_control",
+                     controllers) &&
+            containsWord(controllers, "memory"))
+        {
+            parent = candidate;
             return true;
         }
 
-        std::string parent;
+        if (relativePath == "/")
+            break;
 
-        if (!findCgroupParent(parent))
+        size_t position = relativePath.find_last_of('/');
+
+        if (position == std::string::npos || position == 0)
+            relativePath = "/";
+        else
+            relativePath = relativePath.substr(0, position);
+    }
+
+    diagnostic =
+        "No writable cgroup parent with memory controller enabled";
+
+    return false;
+}
+
+
+
+bool createMemoryCgroup(
+    size_t memoryLimitMB,
+    std::string& cgroupPath,
+    unsigned long long& initialOomKills,
+    std::string& diagnostic
+)
+{
+    if (memoryLimitMB == 0)
+    {
+        return true;
+    }
+
+    std::string parent;
+
+    if (!findCgroupParent(parent, diagnostic))
+    {
+        return false;
+    }
+
+    for (int attempt = 0; attempt < 10; attempt++)
+    {
+        cgroupPath =
+            parent + "/judgebox-" +
+            std::to_string(getpid()) + "-" +
+            std::to_string(attempt);
+
+        if (mkdir(cgroupPath.c_str(), 0755) == -1)
         {
+            if (errno == EEXIST)
+            {
+                continue;
+            }
+
+            diagnostic =
+                "mkdir failed: " + std::string(strerror(errno));
+
             return false;
         }
 
-        for (int attempt = 0; attempt < 10; attempt++)
+        unsigned long long memoryBytes =
+            static_cast<unsigned long long>(memoryLimitMB)
+            * 1024ULL * 1024ULL;
+
+        if (!writeFile(
+                cgroupPath + "/memory.max",
+                std::to_string(memoryBytes)))
         {
-            cgroupPath =
-                parent + "/judgebox-" +
-                std::to_string(getpid()) + "-" +
-                std::to_string(attempt);
+            diagnostic =
+                "Writing memory.max failed: " +
+                std::string(strerror(errno));
 
-            if (mkdir(cgroupPath.c_str(), 0755) == -1)
-            {
-                if (errno == EEXIST)
-                {
-                    continue;
-                }
+            rmdir(cgroupPath.c_str());
+            cgroupPath.clear();
 
-                return false;
-            }
+            return false;
+        }
 
-            unsigned long long memoryBytes =
-                static_cast<unsigned long long>(memoryLimitMB)
-                * 1024ULL * 1024ULL;
-
+        if (access(
+                (cgroupPath + "/memory.swap.max").c_str(),
+                F_OK) == 0)
+        {
             if (!writeFile(
-                    cgroupPath + "/memory.max",
-                    std::to_string(memoryBytes)))
+                    cgroupPath + "/memory.swap.max",
+                    "0"))
             {
+                diagnostic =
+                    "Writing memory.swap.max failed: " +
+                    std::string(strerror(errno));
+
                 rmdir(cgroupPath.c_str());
                 cgroupPath.clear();
+
                 return false;
             }
-
-            if (access(
-                    (cgroupPath + "/memory.swap.max").c_str(),
-                    F_OK
-                ) == 0)
-            {
-                if (!writeFile(
-                        cgroupPath + "/memory.swap.max",
-                        "0"))
-                {
-                    rmdir(cgroupPath.c_str());
-                    cgroupPath.clear();
-                    return false;
-                }
-            }
-
-            if (access(
-                    (cgroupPath + "/memory.oom.group").c_str(),
-                    F_OK
-                ) == 0)
-            {
-                if (!writeFile(
-                        cgroupPath + "/memory.oom.group",
-                        "1"))
-                {
-                    rmdir(cgroupPath.c_str());
-                    cgroupPath.clear();
-                    return false;
-                }
-            }
-
-            std::string events;
-
-            if (!readFile(
-                    cgroupPath + "/memory.events",
-                    events))
-            {
-                rmdir(cgroupPath.c_str());
-                cgroupPath.clear();
-                return false;
-            }
-
-            std::istringstream stream(events);
-            std::string key;
-            unsigned long long value;
-
-            initialOomKills = 0;
-
-            while (stream >> key >> value)
-            {
-                if (key == "oom_kill")
-                {
-                    initialOomKills = value;
-                }
-            }
-
-            return true;
         }
 
-        return false;
+        if (access(
+                (cgroupPath + "/memory.oom.group").c_str(),
+                F_OK) == 0)
+        {
+            if (!writeFile(
+                    cgroupPath + "/memory.oom.group",
+                    "1"))
+            {
+                diagnostic =
+                    "Writing memory.oom.group failed: " +
+                    std::string(strerror(errno));
+
+                rmdir(cgroupPath.c_str());
+                cgroupPath.clear();
+
+                return false;
+            }
+        }
+
+        std::string events;
+
+        if (!readFile(
+                cgroupPath + "/memory.events",
+                events))
+        {
+            diagnostic = "Cannot read memory.events";
+
+            rmdir(cgroupPath.c_str());
+            cgroupPath.clear();
+
+            return false;
+        }
+
+        std::istringstream stream(events);
+        std::string key;
+        unsigned long long value;
+
+        initialOomKills = 0;
+
+        while (stream >> key >> value)
+        {
+            if (key == "oom_kill")
+            {
+                initialOomKills = value;
+            }
+        }
+
+        return true;
     }
+
+    diagnostic = "Could not create a unique memory cgroup";
+
+    return false;
+}
+
 
     bool wasOomKilled(
         const std::string& cgroupPath,
@@ -536,7 +559,8 @@ ExecutionStatus Executor::execute(
         if (!createMemoryCgroup(
                 memoryLimitMB,
                 cgroupPath,
-                initialOomKills))
+                initialOomKills,
+                errorOutput ))
         {
             return ExecutionStatus::ExecutionError;
         }
@@ -663,6 +687,9 @@ ExecutionStatus Executor::execute(
                 cgroupPath + "/cgroup.procs",
                 std::to_string(pid)))
         {
+            errorOutput =
+                "Writing cgroup.procs failed: " +
+                 std::string(strerror(errno));
             killProcessGroup(pid);
 
             close(gatePipe[1]);
