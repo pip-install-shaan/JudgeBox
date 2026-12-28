@@ -35,7 +35,7 @@ jobs:
         working-directory: frontend
         run: npm run build
 
-  backend:
+    backend:
     name: Backend Tests
     runs-on: ubuntu-latest
 
@@ -56,6 +56,8 @@ jobs:
 
       - name: Run backend tests
         working-directory: backend
+        env:
+          JWT_SECRET_KEY: "judgebox-ci-test-secret-key-123456789"
         run: python -m pytest -v
 
   os-core:
