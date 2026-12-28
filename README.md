@@ -3,6 +3,7 @@
 
 **Course:** CC323L – Operating Systems Lab
 **Project:** P2 – Advanced
+**University:** UMT Lahore
 
 ## About
 
@@ -305,6 +306,76 @@ VITE_API_BASE_URL=http://127.0.0.1:8000/api npm run dev
 The backend should be running separately when using the frontend development server.
 
 The Vite development server will display the frontend URL in the terminal.
+
+## Continuous Integration
+
+JudgeBox uses GitHub Actions to validate the project automatically. The CI workflow runs on pull requests and configured pushes and includes:
+
+- **Frontend Build:** Installs frontend dependencies and builds the React application.
+- **Backend Tests:** Installs backend dependencies, builds the OS-core integration and runs the backend test suite.
+- **OS Core Tests:** Builds the C++ judging core and runs its Makefile test target.
+
+All required CI checks must pass before a pull request is accepted.
+
+## Screenshots
+
+Add genuine screenshots of the completed application to `docs/screenshots/`. Recommended screenshots include:
+
+- `login.png` and `register.png` — authentication screens.
+- `problems.png` and `problem-detail.png` — problem catalogue and details.
+- `create-problem.png` — problem creation.
+- `submission.png` and `verdict.png` — code submission and result.
+- `history.png` — submission history.
+- `mobile-view.png` — responsive phone layout.
+
+For example, once a screenshot is added, embed it using:
+
+```markdown
+![JudgeBox Login](docs/screenshots/login.png)
+```
+
+Only add screenshots that show the actual implemented application.
+
+## Team Members and Ownership
+
+The following ownership summary is based on the assigned JudgeBox GitHub user stories across all three development sprints. US-35 is a shared team responsibility.
+
+### Sprint 1 — OS Core (US-01 to US-12)
+
+| Team Member | Assigned User Stories | Main Contribution |
+|---|---|---|
+| Muhammad Anas Tahir | US-01, US-02, US-03 | OS-core project structure, C/C++ compilation, child-process execution |
+| Muhammad Shan | US-04, US-05, US-06 | Process monitoring, test-case management, program input delivery |
+| Muhammad Sufiyan Ahmed | US-07, US-08, US-09 | Standard output capture, runtime error capture, execution time limits |
+| Muhammad Saad | US-10, US-11, US-12 | Output comparison, verdict generation, compilation and execution failure handling |
+
+### Sprint 2 — Backend and Database (US-13 to US-24)
+
+| Team Member | Assigned User Stories | Main Contribution |
+|---|---|---|
+| Muhammad Shan | US-13, US-14, US-15 | FastAPI foundation, submission validation, OS-core integration |
+| Muhammad Anas Tahir | US-16, US-17, US-18 | Database schema, migrations and seed data, submission storage and history |
+| Muhammad Sufiyan Ahmed | US-19, US-20, US-21 | Judge-core request interface, verdict handling, execution and child-process failure management |
+| Muhammad Saad | US-22, US-23, US-24 | API documentation, backend API testing, end-to-end integration testing |
+
+### Sprint 3 — Frontend, Docker and CI (US-25 to US-35)
+
+| Team Member | Assigned User Stories | Main Contribution |
+|---|---|---|
+| Muhammad Shan | US-25, US-26, US-34 | React application layout, registration and login, GitHub Actions CI |
+| Muhammad Anas Tahir | US-27, US-28 | Problem catalogue and details, problem creation |
+| Muhammad Sufiyan Ahmed | US-29, US-30, US-31 | Code submission editor, submission API and verdict display, submission history |
+| Muhammad Saad | US-32, US-33 | Backend Docker image and judge-core build, frontend Docker image and Docker Compose |
+| Entire Team | US-35 | Full-stack integration, mobile QA, final testing, documentation and v0.3 release |
+
+## Release Information
+
+**Target release:** v0.3  
+**Sprint:** Sprint 3
+
+The v0.3 release represents the integrated JudgeBox application, including the React frontend, FastAPI backend, C++ OS judging core, Docker configuration, automated tests and project documentation.
+
+The `v0.3` Git tag should be created on the accepted Sprint 3 commit after the final release changes have been merged into `main`.
 
 ## Operating Systems Concepts
 
