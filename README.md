@@ -366,7 +366,7 @@ The following ownership summary is based on the assigned JudgeBox GitHub user st
 |---|---|---|
 | Muhammad Anas Tahir | US-01, US-02, US-03 | OS-core project structure, C/C++ compilation, child-process execution |
 | Muhammad Shan | US-04, US-05, US-06 | Process monitoring, test-case management, program input delivery |
-| Muhammad Sufiyan Ahmed | US-07, US-08, US-09 | Standard output capture, runtime error capture, execution time limits |
+| Sufiyan Ahmed | US-07, US-08, US-09 | Standard output capture, runtime error capture, execution time limits |
 | Muhammad Saad | US-10, US-11, US-12 | Output comparison, verdict generation, compilation and execution failure handling |
 
 ### Sprint 2 — Backend and Database (US-13 to US-24)
@@ -375,7 +375,7 @@ The following ownership summary is based on the assigned JudgeBox GitHub user st
 |---|---|---|
 | Muhammad Shan | US-13, US-14, US-15 | FastAPI foundation, submission validation, OS-core integration |
 | Muhammad Anas Tahir | US-16, US-17, US-18 | Database schema, migrations and seed data, submission storage and history |
-| Muhammad Sufiyan Ahmed | US-19, US-20, US-21 | Judge-core request interface, verdict handling, execution and child-process failure management |
+| Sufiyan Ahmed | US-19, US-20, US-21 | Judge-core request interface, verdict handling, execution and child-process failure management |
 | Muhammad Saad | US-22, US-23, US-24 | API documentation, backend API testing, end-to-end integration testing |
 
 ### Sprint 3 — Frontend, Docker and CI (US-25 to US-35)
@@ -384,7 +384,7 @@ The following ownership summary is based on the assigned JudgeBox GitHub user st
 |---|---|---|
 | Muhammad Shan | US-25, US-26, US-34 | React application layout, registration and login, GitHub Actions CI |
 | Muhammad Anas Tahir | US-27, US-28 | Problem catalogue and details, problem creation |
-| Muhammad Sufiyan Ahmed | US-29, US-30, US-31 | Code submission editor, submission API and verdict display, submission history |
+| Sufiyan Ahmed | US-29, US-30, US-31 | Code submission editor, submission API and verdict display, submission history |
 | Muhammad Saad | US-32, US-33 | Backend Docker image and judge-core build, frontend Docker image and Docker Compose |
 | Entire Team | US-35 | Full-stack integration, mobile QA, final testing, documentation and v0.3 release |
 
